@@ -112,6 +112,28 @@ class WebFontTests(unittest.TestCase):
             self.assertEqual([g[1:] for g in full], [g[1:] for g in subset])
             self.assertEqual(len({g[1] for g in subset}), 1)
 
+    def test_triangle_outlines_survive_subsetting(self):
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for char, group in (('Δ', 'text'), ('△', 'symbols'), ('∇', 'symbols')):
+            for face, full in (('Regular', self.full), ('Variable', self.variable)):
+                subset = self.site / f'GridLine-{face}-{group}.woff2'
+                locations = ({},) if face == 'Regular' else (
+                    {'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12},
+                    {'wdth': 87, 'slnt': -6})
+                for location in locations:
+                    with self.subTest(char=char, face=face, location=location), \
+                         TTFont(full) as original, TTFont(subset) as web:
+                        recordings = []
+                        for font in (original, web):
+                            glyphs = font.getGlyphSet(location=location if location else None)
+                            pen = RecordingPen()
+                            glyphs[font.getBestCmap()[ord(char)]].draw(pen)
+                            recordings.append(pen.value)
+                        self.assertEqual(*recordings)
+                        self.assertEqual([g[1:] for g in shape(full, char, location)],
+                                         [g[1:] for g in shape(subset, char, location)])
+
     def test_dotless_marks_survive_web_subsetting(self):
         text = self.site / 'GridLine-Regular-text.woff2'
         variable_text = self.site / 'GridLine-Variable-text.woff2'

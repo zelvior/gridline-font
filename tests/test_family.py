@@ -178,6 +178,28 @@ class FamilyTests(unittest.TestCase):
                     self.assertEqual(static, variable)
                     self.assertEqual(len({g[1] for g in static}), 1)
 
+    def test_triangle_glyphs_in_static_and_variable_styles(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
+                                    (125, 0, 'Expanded'), (100, -12, 'Italic'),
+                                    (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic')):
+            path = self.out / f'GridLine-{style}.ttf'
+            with self.subTest(style=style), TTFont(path) as font:
+                cmap, glyphs = font.getBestCmap(), font.getGlyphSet()
+                for char in 'Δ△∇':
+                    name = cmap[ord(char)]
+                    self.assertEqual(font['glyf'][name].numberOfContours, 2, char)
+                    # Probe a central counter point after the mechanical slant.
+                    y = 250 if char != '∇' else 370
+                    x = font['hmtx'][name][0] / 2 + y * (-math.tan(math.radians(slant)))
+                    pen = PointInsidePen(glyphs, (x, y))
+                    glyphs[name].draw(pen)
+                    self.assertFalse(pen.getResult(), char)
+                self.assertEqual(shape(path, 'Δ△∇'),
+                                 shape(self.out / 'GridLine-Variable.ttf', 'Δ△∇',
+                                       variations={'wdth': width, 'slnt': slant}))
+
     def test_cap_a_and_slashed_o_consistency(self):
         variable = self.out / 'GridLine-Variable.ttf'
         for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),

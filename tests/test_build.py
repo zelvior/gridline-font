@@ -200,6 +200,36 @@ class BuildTests(unittest.TestCase):
                         gs[cmap[ord(char)]].draw(pen)
                         self.assertEqual(pen.getResult(), filled, (char, point))
 
+    def test_triangle_glyphs_match_cap_height_and_preserve_counters(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        up = SOURCE_DATA['glyphs']['△']['contours']
+        down = SOURCE_DATA['glyphs']['∇']['contours']
+        self.assertEqual(down, [[[x, 620 - y] for x, y in reversed(path)] for path in up])
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, glyphs = font.getBestCmap(), font.getGlyphSet()
+                bounds = {}
+                for char in 'AΔ△∇':
+                    pen = BoundsPen(glyphs)
+                    glyphs[cmap[ord(char)]].draw(pen)
+                    bounds[char] = pen.bounds
+                self.assertEqual(bounds['A'], bounds['Δ'])
+                self.assertEqual(bounds['△'], bounds['∇'])
+                self.assertEqual((bounds['Δ'][1], bounds['Δ'][3]), (0, 620))
+                self.assertEqual((bounds['△'][1], bounds['△'][3]), (50, 570))
+                for char in 'Δ△∇':
+                    name = cmap[ord(char)]
+                    center = font['hmtx'][name][0] // 2
+                    # The center is an open counter, but the crossbar is ink.
+                    crossbar_y = 35 if char == 'Δ' else (80 if char == '△' else 540)
+                    for point, filled in (((center, 250 if char != '∇' else 370), False),
+                                          ((center, crossbar_y), True)):
+                        pen = PointInsidePen(glyphs, point)
+                        glyphs[name].draw(pen)
+                        self.assertEqual(pen.getResult(), filled, (ext, char, point))
+
     def test_reference_tracing_is_repeatable(self):
         # Trace in a temporary copy: regeneration must not overwrite work in the repo.
         with tempfile.TemporaryDirectory() as temp:

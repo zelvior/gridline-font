@@ -132,6 +132,60 @@ class FamilyTests(unittest.TestCase):
         inst = instantiateVariableFont(variable, {'wdth': 100, 'slnt': -12}, inplace=False)
         self.assertEqual((inst['hhea'].caretSlopeRise, inst['hhea'].caretSlopeRun), (1000, 213))
 
+    def test_proportional_spacing_metrics_and_accents(self):
+        font = TTFont(self.out / "GridLine-Regular.ttf")
+        cmap = font.getBestCmap()
+        glyf = font['glyf']
+        self.assertEqual((font['hhea'].ascent, font['hhea'].descent), (1050, -550))
+        self.assertLess(font['hhea'].ascent - font['hhea'].descent, 1800)
+        for char in "AIilWm.,!?":
+            name = cmap[ord(char)]
+            glyph = glyf[name]
+            advance, lsb = font['hmtx'][name]
+            self.assertEqual(lsb, 70, char)
+            self.assertEqual(advance - glyph.xMax, 70, char)
+        self.assertLess(font['hmtx'][cmap[ord('I')]][0], 400)
+        # For these variants the initial contours must be the exact base
+        # translated horizontally, not separately traced substitute letters.
+        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë")):
+            base = glyf[cmap[ord(plain)]]
+            variant = glyf[cmap[ord(accented)]]
+            count = len(base.coordinates)
+            shift = variant.coordinates[0][0] - base.coordinates[0][0]
+            self.assertEqual([(x + shift, y) for x, y in base.coordinates],
+                             list(variant.coordinates[:count]), accented)
+            self.assertGreater(len(variant.coordinates), count)
+        for accented in "íìîï":
+            # Accents replace rather than duplicate the dot on lowercase i.
+            self.assertEqual(glyf[cmap[ord(accented)]].numberOfContours, 3 if accented == "ï" else 2, accented)
+
+    def test_mark_clearance_across_static_and_variable_styles(self):
+        for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
+                                    (125, 0, 'Expanded'), (100, -12, 'Italic'),
+                                    (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic')):
+            path = self.out / f'GridLine-{style}.ttf'
+            with TTFont(path) as font:
+                for text, above in (("g\u0327\u0327", False), ("A\u0304\u0301", True)):
+                    with self.subTest(style=style, text=text):
+                        positioned = shape(path, text)
+                        self.assertEqual(positioned, shape(self.out / 'GridLine-Variable.ttf', text,
+                                                          variations={'wdth': width, 'slnt': slant}))
+                        self.assertEqual(len(positioned), 3)
+                        boxes = []
+                        gs = font.getGlyphSet()
+                        for name, _, _, y_offset in positioned:
+                            pen = BoundsPen(gs)
+                            gs[name].draw(pen)
+                            boxes.append((pen.bounds[1] + y_offset, pen.bounds[3] + y_offset))
+                        if above:
+                            self.assertGreater(boxes[1][0], boxes[0][1])
+                            self.assertGreater(boxes[2][0], boxes[1][1])
+                        else:
+                            self.assertLess(boxes[1][1], boxes[0][0])
+                            self.assertLess(boxes[2][1], boxes[1][0])
+                        self.assertGreaterEqual(min(b[0] for b in boxes), -font['OS/2'].usWinDescent)
+                        self.assertLessEqual(max(b[1] for b in boxes), font['OS/2'].usWinAscent)
+
     def test_variable_axes_and_static_match(self):
         var = TTFont(self.out / "GridLine-Variable.ttf")
         self.assertEqual({a.axisTag: (a.minValue, a.defaultValue, a.maxValue) for a in var['fvar'].axes},

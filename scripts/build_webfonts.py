@@ -117,7 +117,7 @@ def build(source, destination, variable_source=None):
 <p>Add this stylesheet to your page, then use <code>font-family: GridLine, sans-serif</code>.</p>
 <pre><code id="snippet">&lt;link rel="stylesheet" href="gridline.css"&gt;</code></pre>
 <p>Characters load in two WOFF2 subsets; a page downloads only the subsets its text needs. Unsupported characters use a fallback font. This is a rolling, work-in-progress build.</p>
-<p>Personal use is free with attribution under <a href="LICENSE.txt">ZLUL-1.0</a>.
+<p>Personal use is free with attribution under <a href="LICENSE.txt">ZLL-1.0</a>.
 Commercial use, modification, and redistribution require authorization. Earlier grants and third-party terms may still apply; see <a href="THIRD_PARTY_NOTICES.md">third-party notices</a>.</p>
 <script>document.getElementById('snippet').textContent = '<link rel="stylesheet" href="' + new URL('gridline.css', location.href).href + '">';</script>
 </body></html>''', encoding="utf-8")

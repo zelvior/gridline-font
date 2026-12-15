@@ -43,6 +43,15 @@ class SiteTests(unittest.TestCase):
         cls.page = PageParser()
         cls.page.feed((ROOT / 'index.html').read_text(encoding='utf-8'))
 
+    def test_worldwide_redistribution_terms(self):
+        license_text = (ROOT / 'LICENSE').read_text(encoding='utf-8')
+        self.assertIn('ZLL-1.0', license_text)
+        self.assertIn('30% of the revenue received from', license_text)
+        self.assertIn("regardless of the redistributor's country", license_text)
+        self.assertIn('GPL-3.0', license_text)
+        self.assertIn('30% of revenue received from redistribution',
+                      (ROOT / 'index.html').read_text(encoding='utf-8'))
+
     def test_seo_and_truthful_attribution(self):
         tags = self.page.tags
         self.assertIn(('link', {'rel': 'canonical', 'href': CANONICAL}), tags)
@@ -57,11 +66,11 @@ class SiteTests(unittest.TestCase):
         work = next(item for item in graph if item['@type'] == 'CreativeWork')
         self.assertEqual(work['creator']['name'], 'Zelvior')
         self.assertEqual(work['creator']['homeLocation']['name'], 'Pakistan')
-        self.assertIn('ZLUL-1.0', (ROOT / 'llms.txt').read_text(encoding='utf-8'))
+        self.assertIn('ZLL-1.0', (ROOT / 'llms.txt').read_text(encoding='utf-8'))
         self.assertIn('authorization', work['conditionsOfAccess'])
         self.assertIn('docs/licensing.md', work['usageInfo'])
         text = ' '.join(self.page.text).lower()
-        for term in ('solely by', 'zelvior', 'pakistan', 'not yet', 'zlul-1.0', 'authorization'):
+        for term in ('solely by', 'zelvior', 'pakistan', 'not yet', 'zll-1.0', 'authorization'):
             self.assertIn(term, text)
         self.assertNotIn('open source', text)
         self.assertNotIn('open-source', text)

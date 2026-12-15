@@ -1,6 +1,6 @@
 # Third-party notices
 
-ZLUL-1.0 does not replace or restrict the original licenses of third-party
+ZLL-1.0 does not replace or restrict the original licenses of third-party
 components. These are direct development and build dependencies, not a claim
 that their executable code is bundled in the downloadable font archives. The
 version pins are in `requirements*.txt` and `package-lock.json`. Dependencies

@@ -13,9 +13,16 @@ match. In particular, its plain A and accented A have different crossbars.
 - Shaping tests exercise selected kerning pairs, composed and decomposed
   accents, and stacked marks. Web subsets are checked for exact coverage,
   matching shaping, and repeatable WOFF2 output.
-- The `A`, `B`, `C`, `O`, `0`, and the ring of `Å` outlines have initial manual geometric
-  refinements recorded in `sources/refinements.json`. They are reapplied after
-  retracing; all other traces still need individual review.
+- The `A`, `B`, `C`, `O`, and `0` outlines have initial manual refinements in
+  `sources/refinements.json`, reapplied after retracing. Decomposable accented
+  forms now use their base letter plus a shared mark; other traces still need
+  individual review. Proportional spacing and shorter typographic line metrics
+  reduce the former excessive padding and selection height.
+- The larger Windows descent accommodates stacked below-marks on descenders,
+  which extend beyond the glyph extrema inspected by FontBakery. It triggers a
+  known `family.win_ascent_and_descent` failure; typographic metrics are shorter.
+  Applications differ in their choice of line metrics, so verify clipping and
+  selection boxes in target applications.
 
 ## Before calling the face finished
 
@@ -29,9 +36,9 @@ match. In particular, its plain A and accented A have different crossbars.
    browsers, including small-size rasterization and cross-origin web loading.
    The current builds are unhinted and have not had comprehensive cross-platform
    visual testing.
-4. Review ZLUL-1.0, third-party rights and the earlier GPL-3.0 grants with
-   qualified counsel before commercial distribution. The profit-sharing
-   countries and calculation still need to be specified in authorization.
+4. Review ZLL-1.0, third-party rights and the earlier GPL-3.0 grants with
+   qualified counsel before commercial distribution. Reporting, payment timing,
+   and the treatment of taxes, refunds, and bundled sales need clarification.
 5. Review final coverage, naming, and release assets before publishing a stable
    version. A CDN URL pinned to a development commit is not a substitute for a
    reviewed release.
@@ -69,9 +76,11 @@ full FontBakery pass or a production-readiness certification:
   the check would claim coverage the font does not have. This can cause legacy
   applications to fall back to another font. Complete and verify coverage
   before choosing the correct bits.
-- The Regular universal profile warns that capitals are not vertically centered,
-  some outlines have unusual contour counts, and math-sign widths differ.
-  These may reflect the reference, but each requires visual review.
+- The Regular universal profile flags Windows descent as excessive compared
+  with unpositioned glyph bounds. This extra clipping headroom accommodates
+  tested stacked marks on descenders, which FontBakery's check cannot see.
+- The Regular universal profile may warn about unusual contour counts and
+  math-sign widths. These require visual review.
 
 FontBakery does not determine aesthetic quality. The family still needs the
 missing weight masters, optical and spacing corrections, complete coverage,

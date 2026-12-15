@@ -16,7 +16,7 @@ preview do **not** become the public site until merged into `main` and Pages has
 completed its deployment. `.nojekyll` ensures the committed assets are served
 as files without Jekyll rewriting. Paths are relative, so the site also works
 under the project subpath. The static family ZIP in `downloads/` deliberately
-contains only the currently built, experimental styles, ZLUL-1.0 license and existing-rights notices.
+contains only the currently built, experimental styles, ZLL-1.0 license and existing-rights notices.
 
 To update all tracked delivery files after changing font source or `VERSION`:
 
@@ -69,7 +69,7 @@ structured data, and a sitemap at
 `https://zelvior.github.io/gridline-font/sitemap.xml`. `llms.txt` is a concise,
 optional machine-readable project summary; its adoption is not a standard or a
 ranking guarantee. Claims and structured data match the visible page, including
-the experimental status and ZLUL-1.0 terms. Search engines choose whether to
+the experimental status and ZLL-1.0 terms. Search engines choose whether to
 index content or show rich results; no metadata can guarantee ranking, traffic,
 AI citations, or virality.
 

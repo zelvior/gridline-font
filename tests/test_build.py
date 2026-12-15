@@ -66,7 +66,7 @@ class BuildTests(unittest.TestCase):
                     glyph_set[name].draw(pen)
                     if char in (ord(" "), 0x00A0):
                         self.assertIsNone(pen.bounds)
-                        self.assertEqual(font["hmtx"][name][0], 540)
+                        self.assertEqual(font["hmtx"][name][0], 300)
                     else:
                         self.assertIsNotNone(pen.bounds, name)
                         advance, left_side_bearing = font["hmtx"][name]
@@ -75,9 +75,7 @@ class BuildTests(unittest.TestCase):
                         else:
                             self.assertGreater(advance, 0, name)
                         self.assertAlmostEqual(left_side_bearing, pen.bounds[0], delta=1)
-                        source_shape = SOURCE_DATA["glyphs"][chr(char)]
-                        if isinstance(source_shape, dict) and "advance" in source_shape:
-                            self.assertEqual(advance, source_shape["advance"])
+                        if not unicodedata.category(chr(char)).startswith("M"):
                             self.assertGreaterEqual(pen.bounds[0], 0, name)
                             self.assertLessEqual(pen.bounds[2], advance, name)
                         self.assertGreaterEqual(pen.bounds[1], -font["OS/2"].usWinDescent)
@@ -230,7 +228,16 @@ class BuildTests(unittest.TestCase):
                 # The mark's fallback outline is already above the baseline;
                 # GPOS raises it further to clear the cap's apex.
                 self.assertGreater(positions[1].y_offset, 0)
-                self.assertEqual(positions[1].x_offset, 0)
+                # The mark's ink center must be near the base's advance center,
+                # even though proportional spacing changes its GPOS x offset.
+                mark_name = TTFont(self.output / f"GridLine-Regular.{ext}").getGlyphName(glyphs[1].codepoint)
+                with TTFont(self.output / f"GridLine-Regular.{ext}") as built:
+                    from fontTools.pens.boundsPen import BoundsPen
+                    gs = built.getGlyphSet()
+                    pen = BoundsPen(gs)
+                    gs[mark_name].draw(pen)
+                    center = positions[0].x_advance + positions[1].x_offset + (pen.bounds[0] + pen.bounds[2]) / 2
+                    self.assertAlmostEqual(center, positions[0].x_advance / 2, delta=2)
 
     def test_stacked_mark_positioning(self):
         from fontTools.pens.boundsPen import BoundsPen
@@ -241,7 +248,8 @@ class BuildTests(unittest.TestCase):
             with TTFont(path) as ttfont:
                 glyph_set = ttfont.getGlyphSet()
                 for text, above in (("x\u0301\u0304", True),
-                                    ("x\u0327\u0327", False)):
+                                    ("x\u0327\u0327", False),
+                                    ("g\u0327\u0327", False)):
                     with self.subTest(ext=ext, text=text):
                         buffer = hb.Buffer()
                         buffer.add_str(text)
@@ -260,7 +268,7 @@ class BuildTests(unittest.TestCase):
                             self.assertGreater(boxes[1][0], boxes[0][1])
                             self.assertGreater(boxes[2][0], boxes[1][1])
                         else:
-                            self.assertLess(boxes[1][1], boxes[0][1])
+                            self.assertLess(boxes[1][1], boxes[0][0])
                             self.assertLess(boxes[2][1], boxes[1][0])
                         self.assertGreaterEqual(min(b[0] for b in boxes),
                                                 -ttfont["OS/2"].usWinDescent)

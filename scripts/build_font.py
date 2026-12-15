@@ -93,12 +93,11 @@ def clean_outline(path, transform):
     return cleaned
 
 
-def add_layout_features(font, glyph_names, paths, advances, smallcaps):
+def add_layout_features(font, glyph_names, bounds_by_name, advances, smallcaps, mark_anchor_x):
     """Add a small, reviewable kern set and attachment for supported accents."""
     above_marks = "\u0300\u0301\u0302\u0303\u0304\u0308\u030a\u030c"
     below_marks = "\u0327"
     lines = []
-    mark_anchor_x = -(advances[".notdef"] // 2)
     for marks, group in ((above_marks, "TOP"), (below_marks, "BOTTOM")):
         for char in marks:
             if char in glyph_names:
@@ -119,34 +118,34 @@ def add_layout_features(font, glyph_names, paths, advances, smallcaps):
     for char, name in glyph_names.items():
         if not unicodedata.category(char).startswith("L"):
             continue
-        bounds = paths[name].bounds
+        bounds = bounds_by_name[name]
         if not bounds:
             continue
         # The anchor is just above the glyph. Italic transformation is accounted for.
         top = round(bounds[3] + 60)
         center = advances[name] // 2
         lines.append(f"pos base {name} <anchor {center} {top}> mark @TOP "
-                     f"<anchor {center} 0> mark @BOTTOM;")
+                     f"<anchor {center} {round(bounds[1] - 60)}> mark @BOTTOM;")
     for base, name in smallcaps.items():
-        bounds = paths[base].bounds
+        bounds = bounds_by_name[name]
         if bounds:
-            top = round(bounds[3] * SMALLCAP_Y_SCALE + 60)
+            top = round(bounds[3] + 60)
             center = advances[name] // 2
             lines.append(f"pos base {name} <anchor {center} {top}> mark @TOP "
-                         f"<anchor {center} 0> mark @BOTTOM;")
+                         f"<anchor {center} {round(bounds[1] - 60)}> mark @BOTTOM;")
     lines.append("} mark;")
-    # Position additional marks above or below the preceding mark. Bounds here
-    # are in source coordinates; combining glyphs are translated at build time.
+    # Position additional marks above or below the preceding mark using the
+    # final transformed mark bounds.
     lines.append("feature mkmk {")
     for char in above_marks:
         if char in glyph_names:
             name = glyph_names[char]
-            top = round(750 + paths[name].bounds[3] + 60)
+            top = round(bounds_by_name[name][3] + 60)
             lines.append(f"pos mark {name} <anchor {mark_anchor_x} {top}> mark @TOP;")
     for char in below_marks:
         if char in glyph_names:
             name = glyph_names[char]
-            bottom = round(paths[name].bounds[1] - 60)
+            bottom = round(bounds_by_name[name][1] - 60)
             lines.append(f"pos mark {name} <anchor {mark_anchor_x} {bottom}> mark @BOTTOM;")
     lines.append("} mkmk;")
     # Small capitals are preliminary scaled designs, not yet optically corrected.
@@ -247,14 +246,24 @@ def build(data, output, version, is_ttf):
     font = FontBuilder(data["unitsPerEm"], isTTF=is_ttf)
     font.setupGlyphOrder(glyph_order)
     font.setupCharacterMap({32: "space", 0x00A0: "space", **{ord(c): n for c, n in glyph_names.items()}})
-    metrics = {}
-    glyphs = {}
+    # Start from the specimen coordinates, then normalize each ink box to a
+    # modest sidebearing rather than giving every glyph a 1080-unit cell.
+    # Keep marks at their original origin for GPOS attachment.
+    drawings = {}
+    bounds_by_name = {}
+
+    def bounds_of(drawing):
+        pen = BoundsPen(None)
+        drawing.replay(pen)
+        return pen.bounds
+
+    def translate(drawing, x=0, y=0):
+        result = RecordingPen()
+        drawing.replay(TransformPen(result, (1, 0, 0, 1, x, y)))
+        return result
+
     for name in glyph_order:
-        pen = TTGlyphPen(None) if is_ttf else T2CharStringPen(advances[name], None)
-        # Reference outlines preserve the displayed slant or upright form.
         char = name_to_char.get(name, "")
-        # The drawing grid used a 700-unit cell before horizontal scaling.
-        # Center each glyph within its own requested advance width.
         horizontal_padding = (advances[name] - 700 * HORIZONTAL_SCALE) / 2
         if name in smallcap_bases:
             scale_x = HORIZONTAL_SCALE * SMALLCAP_X_SCALE
@@ -269,12 +278,79 @@ def build(data, output, version, is_ttf):
                          32.5 + horizontal_padding, 0)
         else:
             transform = (HORIZONTAL_SCALE, 0, 0, 1, 91 + horizontal_padding, 0)
-        cleaned = clean_outline(paths[name], transform)
-        cleaned.replay(pen)
+        drawing = clean_outline(paths[name], transform)
+        bounds = bounds_of(drawing)
+        if bounds and not (char and unicodedata.category(char).startswith("M")):
+            sidebearing = 70
+            drawing = translate(drawing, sidebearing - bounds[0])
+            advances[name] = round(bounds[2] - bounds[0] + 2 * sidebearing)
+        drawings[name] = drawing
+        bounds_by_name[name] = bounds_of(drawing)
+    advances["space"] = 300
+
+    # Replace decomposable traced variants with their exact base outline plus
+    # the same accent used for decomposed text. This avoids mismatched letter
+    # proportions and makes NFC/NFD rendering agree. Remove the dot on i/j
+    # before adding above marks, as required for accented dotted letters.
+    mark_origin_x = -(data["advanceWidth"] // 2)
+    for char, name in glyph_names.items():
+        decomposition = unicodedata.normalize("NFD", char)
+        if len(decomposition) != 2 or any(c not in glyph_names for c in decomposition):
+            continue
+        base_char, mark_char = decomposition
+        if not unicodedata.category(mark_char).startswith("M"):
+            continue
+        base_name, mark_name = glyph_names[base_char], glyph_names[mark_char]
+        base_drawing = drawings[base_name]
+        if base_char in "ij" and mark_char != "\u0327":
+            shape = chars[base_char]
+            if isinstance(shape, dict) and len(shape.get("contours", [])) > 1:
+                dotless = outline({"contours": [shape["contours"][0]]}, data["strokeWidth"], clockwise=is_ttf)
+                # Match the original transform, then the normalization shift.
+                raw = clean_outline(dotless, (HORIZONTAL_SCALE, 0, 0, 1,
+                                     91 + (data["advanceWidth"] - 700 * HORIZONTAL_SCALE) / 2, 0))
+                original = clean_outline(paths[base_name], (HORIZONTAL_SCALE, 0, 0, 1,
+                                          91 + (data["advanceWidth"] - 700 * HORIZONTAL_SCALE) / 2, 0))
+                base_drawing = translate(raw, bounds_by_name[base_name][0] - bounds_of(original)[0])
+        base_bounds = bounds_of(base_drawing)
+        if not base_bounds:
+            continue
+        mark_anchor_y = 0 if mark_char == "\u0327" else 750
+        base_anchor_y = (base_bounds[1] - 60 if mark_char == "\u0327" else base_bounds[3] + 60)
+        mark = translate(drawings[mark_name], advances[base_name] // 2 - mark_origin_x,
+                         base_anchor_y - mark_anchor_y)
+        drawing = RecordingPen()
+        base_drawing.replay(drawing)
+        mark.replay(drawing)
+        combined_bounds = bounds_of(drawing)
+        shift = max(0, 70 - combined_bounds[0])
+        drawing = translate(drawing, shift)
+        drawings[name] = drawing
+        bounds_by_name[name] = bounds_of(drawing)
+        advances[name] = round(max(advances[base_name] + shift,
+                                   bounds_by_name[name][2] + 70))
+
+    # Derive small caps from the finished uppercase forms, including the new
+    # composed accents, rather than the inconsistent original accented traces.
+    for base, name in smallcaps.items():
+        scaled = RecordingPen()
+        drawings[base].replay(TransformPen(scaled, (SMALLCAP_X_SCALE, 0, 0, SMALLCAP_Y_SCALE, 0, 0)))
+        # Round through the same pipeline used for other glyph outlines.
+        rounded = RecordingPen()
+        scaled.replay(RoundingPen(rounded))
+        bounds = bounds_of(rounded)
+        if bounds:
+            drawings[name] = translate(rounded, 70 - bounds[0])
+            bounds_by_name[name] = bounds_of(drawings[name])
+            advances[name] = round(bounds[2] - bounds[0] + 140)
+
+    metrics = {}
+    glyphs = {}
+    for name in glyph_order:
+        pen = TTGlyphPen(None) if is_ttf else T2CharStringPen(advances[name], None)
+        drawings[name].replay(pen)
         glyphs[name] = pen.glyph() if is_ttf else pen.getCharString()
-        bounds_pen = BoundsPen(None)
-        cleaned.replay(bounds_pen)
-        bounds = bounds_pen.bounds
+        bounds = bounds_by_name[name]
         metrics[name] = (advances[name], round(bounds[0]) if bounds else 0)
     if is_ttf:
         font.setupGlyf(glyphs)
@@ -284,7 +360,7 @@ def build(data, output, version, is_ttf):
             "version": version,
         }, glyphs, {})
     font.setupHorizontalMetrics(metrics)
-    font.setupHorizontalHeader(ascent=1400, descent=-400)
+    font.setupHorizontalHeader(ascent=1050, descent=-550)
     major, minor, patch = map(int, version.split("."))
     # Name ID 5 starts with the same numeric revision as head.fontRevision;
     # preserve the semantic release version after the permitted semicolon.
@@ -301,8 +377,8 @@ def build(data, output, version, is_ttf):
         "fullName": "GridLine Regular", "psName": "GridLine-Regular",
         "version": version_name,
     })
-    font.setupOS2(version=4, sTypoAscender=1400, sTypoDescender=-400, sTypoLineGap=0,
-                  usWinAscent=1400, usWinDescent=500, sxHeight=493, sCapHeight=620,
+    font.setupOS2(version=4, sTypoAscender=1050, sTypoDescender=-550, sTypoLineGap=0,
+                  usWinAscent=1200, usWinDescent=900, sxHeight=493, sCapHeight=620,
                   fsSelection=(1 << 6) | (1 << 7), yStrikeoutSize=50, yStrikeoutPosition=300)
     font.setupPost(underlinePosition=-120, underlineThickness=50)
     # FontTools honors SOURCE_DATE_EPOCH for reproducible created/modified timestamps.
@@ -310,7 +386,7 @@ def build(data, output, version, is_ttf):
     # Fixed 16.16 can encode two decimal digits for each of minor and patch.
     # This preserves semantic-version ordering in the OpenType head table.
     font.font["head"].fontRevision = major + minor / 100 + patch / 10000
-    add_layout_features(font, glyph_names, paths, advances, smallcaps)
+    add_layout_features(font, glyph_names, bounds_by_name, advances, smallcaps, mark_origin_x)
     add_static_stat(font.font)
     # Use Unicode/Windows name records; legacy Mac encoding records are not
     # needed by modern systems and cannot represent all Unicode family names.

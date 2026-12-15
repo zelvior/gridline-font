@@ -12,6 +12,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 STYLES = ("Regular", "Italic", "Condensed", "CondensedItalic", "Expanded", "ExpandedItalic")
 KNOWN_FAILURES = {("opentype.code_pages", "no-code-pages")}
+# Extra Windows clipping headroom is intentional for stacked below-marks on
+# descenders; the static glyph extrema alone do not include GPOS attachment.
+KNOWN_UNIVERSAL_FAILURES = {("family.win_ascent_and_descent", "descent")}
 KNOWN_UNIVERSAL_WARNINGS = {
     ("caps_vertically_centered", "vertical-metrics-not-centered"),
     ("contour_count", "contour-count"),
@@ -56,7 +59,9 @@ def main():
                     finding = (check["module"], code)
                     known = ((status == "FAIL" and finding in KNOWN_FAILURES) or
                              (profile == "universal" and status == "WARN" and
-                              finding in KNOWN_UNIVERSAL_WARNINGS))
+                              finding in KNOWN_UNIVERSAL_WARNINGS) or
+                             (profile == "universal" and status == "FAIL" and
+                              finding in KNOWN_UNIVERSAL_FAILURES))
                     if not known:
                         unexpected.append((name, status, check.get("filename"), finding, message))
     if unexpected:

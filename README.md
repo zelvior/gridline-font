@@ -92,7 +92,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
-python scripts/build_font.py --version 0.1.1
+python scripts/build_font.py --version 0.1.2
 python scripts/build_variable.py
 python scripts/package_family.py
 python scripts/build_webfonts.py --variable build/GridLine-Variable.ttf
@@ -158,7 +158,7 @@ and CORS availability should be checked before relying on cross-origin use.
 Provider outages, caching, limits and policies are outside this repository's
 control; self-hosting remains an option. CDN availability does not grant rights beyond
 the applicable license; commercial use, modification and redistribution need
-authorization under ZLUL-1.0. The website's CDN examples use an
+authorization under ZLL-1.0. The website's CDN examples use an
 existing development commit, not a stable release.
 
 ```css
@@ -207,8 +207,8 @@ create a tag or publish a release.
 
 To publish, update and commit `VERSION` and the synchronized CDN assets, then
 run **Release font** from the Actions tab on the desired branch or commit and
-enter the exact version in `VERSION` (for example, `0.1.1`). It tests and builds
-the font, verifies the CDN assets, then creates tag `v0.1.1` at the selected
+enter the exact version in `VERSION` (for example, `0.1.2`). It tests and builds
+the font, verifies the CDN assets, then creates tag `v0.1.2` at the selected
 commit and a GitHub **prerelease** with the
 family ZIP, webfont ZIP, and license attached. The family ZIP contains only
 the currently implemented styles listed above. It refuses to reuse an
@@ -225,11 +225,11 @@ accurate project descriptions and a post-deployment checklist.
 ## License
 
 Zelvior Labs-controlled material in this version is offered under the
-[Zelvior Labs Unified License, ZLUL-1.0](LICENSE). Personal, non-commercial use
+[Zelvior Labs License, ZLL-1.0](LICENSE). Personal, non-commercial use
 is free with attribution to Zelvior. Commercial use, modification,
-redistribution, and sublicensing require authorization; commercial
-redistribution may require 30% profit-sharing depending on the country. The
-applicable countries and calculation must be specified in the authorization.
+redistribution, and sublicensing require authorization; all
+redistributors must pay 30% of revenue received from redistribution regardless
+of country. Reporting and payment details must be specified in the authorization.
 
 Third-party components retain their own licenses. Earlier public versions were
 available under GPL-3.0, and rights already granted under that license are not

@@ -36,7 +36,7 @@ viewport, URL, and reproduction steps.
 
 ## Licensing and attribution
 
-Under [ZLUL-1.0](LICENSE), modification and redistribution require prior
+Under [ZLL-1.0](LICENSE), modification and redistribution require prior
 authorization. Contact Zelvior Labs and obtain authorization **before**
 modifying or redistributing the Work, including changes proposed for a pull
 request. Reporting an issue does not require modifying the Work; please avoid

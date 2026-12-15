@@ -75,6 +75,11 @@ class BuildTests(unittest.TestCase):
                         else:
                             self.assertGreater(advance, 0, name)
                         self.assertAlmostEqual(left_side_bearing, pen.bounds[0], delta=1)
+                        source_shape = SOURCE_DATA["glyphs"][chr(char)]
+                        if isinstance(source_shape, dict) and "advance" in source_shape:
+                            self.assertEqual(advance, source_shape["advance"])
+                            self.assertGreaterEqual(pen.bounds[0], 0, name)
+                            self.assertLessEqual(pen.bounds[2], advance, name)
                         self.assertGreaterEqual(pen.bounds[1], -font["OS/2"].usWinDescent)
                         self.assertLessEqual(pen.bounds[3], font["OS/2"].usWinAscent)
 
@@ -83,13 +88,25 @@ class BuildTests(unittest.TestCase):
 
         for char in string.ascii_letters + string.digits:
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
-        self.assertEqual(SOURCE_DATA["glyphs"]["Á"]["contours"],
-                         SOURCE_DATA["glyphs"]["A"]["contours"])
-        self.assertEqual(SOURCE_DATA["glyphs"]["á"]["contours"],
-                         SOURCE_DATA["glyphs"]["a"]["contours"])
-        self.assertTrue(SOURCE_DATA["glyphs"]["a"]["already_slanted"])
+        for char in "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸŠŽàáâãäåæçèéêëìíîïñòóôõöøœùúûüýÿšžβ":
+            self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
+        for char in "∞∫∑√Π∂ΔΩμπ≈≤≥±∓∝∅∇△⊕⊗⊙◇◆♥♠♣♦":
+            self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
+        for char in r".,:;…!?¡¿·•*#/\-_—()[]{}<>«»“”’„`^%‰$¢€£¥+×÷=≠":
+            self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
+        self.assertEqual(SOURCE_DATA["glyphs"]["µ"]["contours"],
+                         SOURCE_DATA["glyphs"]["μ"]["contours"])
+        self.assertEqual(SOURCE_DATA["glyphs"]["µ"]["advance"],
+                         SOURCE_DATA["glyphs"]["μ"]["advance"])
+        self.assertLess(SOURCE_DATA["glyphs"]["π"]["advance"],
+                        SOURCE_DATA["advanceWidth"])
+        # The reference panel draws accented A differently from its plain A.
+        self.assertNotEqual(SOURCE_DATA["glyphs"]["Á"]["contours"],
+                            SOURCE_DATA["glyphs"]["A"]["contours"])
+        self.assertTrue(SOURCE_DATA["glyphs"]["a"]["no_auto_slant"])
+        self.assertTrue(SOURCE_DATA["glyphs"]["á"]["no_auto_slant"])
         self.assertEqual(len(SOURCE_DATA["glyphs"]["i"]["contours"]), 2)
-        self.assertEqual(len(SOURCE_DATA["glyphs"]["í"]["contours"]), 1)
+        self.assertEqual(len(SOURCE_DATA["glyphs"]["í"]["contours"]), 2)
         # Traced counters must survive as holes in both outline formats.
         for ext in ("ttf", "otf"):
             with self.subTest(ext=ext), TTFont(self.output / f"GridLine-Regular.{ext}") as font:

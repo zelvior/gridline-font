@@ -155,9 +155,10 @@ def build(data, output, version, is_ttf):
     glyph_order = [".notdef", "space"] + list(glyph_names.values())
     advances = {name: data["advanceWidth"] for name in glyph_order}
     advances["space"] = round(data["advanceWidth"] / 2)
-    # The original drawing grid used a 700-unit cell before horizontal scaling.
-    # Extra tracking centers the traced contours within the specimen's wider cell.
-    horizontal_padding = (data["advanceWidth"] - 700 * HORIZONTAL_SCALE) / 2
+    for char, name in glyph_names.items():
+        shape = chars[char]
+        if isinstance(shape, dict) and "advance" in shape:
+            advances[name] = shape["advance"]
     for char, name in glyph_names.items():
         if unicodedata.category(char).startswith("M"):
             advances[name] = 0
@@ -174,13 +175,16 @@ def build(data, output, version, is_ttf):
     glyphs = {}
     for name in glyph_order:
         pen = TTGlyphPen(None) if is_ttf else T2CharStringPen(advances[name], None)
-        # Traced lowercase already includes the reference's forward slant.
+        # Reference outlines preserve the displayed slant or upright form.
         char = name_to_char.get(name, "")
+        # The drawing grid used a 700-unit cell before horizontal scaling.
+        # Center each glyph within its own requested advance width.
+        horizontal_padding = (advances[name] - 700 * HORIZONTAL_SCALE) / 2
         if char and unicodedata.category(char).startswith("M"):
             transform = (HORIZONTAL_SCALE, 0, 0, 1, -data["advanceWidth"] / 2,
                          0 if char == "\u0327" else 750)
         elif char.islower() and not (isinstance(chars[char], dict) and
-                                     chars[char].get("already_slanted")):
+                                     chars[char].get("no_auto_slant")):
             transform = (HORIZONTAL_SCALE, 0, 0.13 * HORIZONTAL_SCALE, 1,
                          32.5 + horizontal_padding, 0)
         else:

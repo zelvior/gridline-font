@@ -36,7 +36,7 @@ def unicode_range(codepoints):
                      for a, b in spans)
 
 
-def build(source, destination):
+def build(source, destination, variable_source=None):
     os.environ.setdefault("SOURCE_DATE_EPOCH", "0")
     destination.mkdir(parents=True, exist_ok=True)
     with TTFont(source, recalcTimestamp=False) as font:
@@ -73,6 +73,33 @@ def build(source, destination):
             f"  unicode-range: {unicode_range(chars)};",
             "}",
         ]))
+    if variable_source:
+        for name, chars in groups.items():
+            filename = f"GridLine-Variable-{name}.woff2"
+            options = subset.Options()
+            options.layout_features = ["*"]
+            options.name_IDs = ["*"]
+            options.name_languages = ["*"]
+            options.notdef_outline = True
+            with TTFont(variable_source, recalcTimestamp=False) as font:
+                subsetter = subset.Subsetter(options=options)
+                subsetter.populate(unicodes=chars)
+                subsetter.subset(font)
+                font.flavor = "woff2"
+                font.save(destination / filename)
+            filenames.append(filename)
+            for style in ("normal", "oblique 0deg 12deg"):
+                faces.append("\n".join([
+                    "@font-face {",
+                    "  font-family: 'GridLine Variable';",
+                    f"  font-style: {style};",
+                    "  font-weight: 400;",
+                    "  font-stretch: 75% 125%;",
+                    "  font-display: swap;",
+                    f"  src: url('./{filename}') format('woff2');",
+                    f"  unicode-range: {unicode_range(chars)};",
+                    "}",
+                ]))
     (destination / "gridline.css").write_text(
         "/* GridLine web fonts. See LICENSE.txt. */\n" + "\n\n".join(faces) + "\n",
         encoding="utf-8")
@@ -106,8 +133,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=ROOT / "build/GridLine-Regular.ttf")
     parser.add_argument("--output", type=Path, default=ROOT / "build/cdn")
+    parser.add_argument("--variable", type=Path, help="Optional width/slant variable TTF")
     args = parser.parse_args()
-    build(args.source, args.output)
+    build(args.source, args.output, args.variable)
 
 
 if __name__ == "__main__":

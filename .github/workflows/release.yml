@@ -34,8 +34,10 @@ jobs:
             exit 1
           fi
           python scripts/build_font.py --version "$VERSION"
-          python scripts/build_webfonts.py
-          for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 LICENSE.txt; do
+          python scripts/build_variable.py
+          python scripts/package_family.py
+          python scripts/build_webfonts.py --variable build/GridLine-Variable.ttf
+          for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 GridLine-Variable-text.woff2 GridLine-Variable-symbols.woff2 LICENSE.txt; do
             cmp "build/cdn/$file" "cdn/$file"
           done
       - name: Create tag and GitHub Release
@@ -53,5 +55,5 @@ jobs:
           fi
           gh release create "$tag" --target "$GITHUB_SHA" \
             --title "GridLine $tag" \
-            --notes "Work-in-progress font with basic ASCII, selected accented letters and symbols, basic combining-mark placement, and initial kerning pairs. Coverage and spacing are not yet complete. See README for details and licensing." \
-            build/GridLine-Regular.ttf build/GridLine-Regular.otf build/cdn/GridLine-Webfonts.zip LICENSE
+            --notes "Work-in-progress font: regular, mechanically transformed width/oblique styles, provisional small caps, and a width/slant variable TTF. Weight styles and a variable OTF are not included. Coverage and spacing are incomplete. See README for details and licensing." \
+            build/GridLine-Family.zip build/cdn/GridLine-Webfonts.zip LICENSE

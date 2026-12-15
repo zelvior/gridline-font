@@ -18,7 +18,7 @@ def cmap(path):
         return set(font.getBestCmap())
 
 
-def shape(path, text):
+def shape(path, text, variations=None, features=None):
     # The bundled HarfBuzz may not have WOFF2 support; decompress with FontTools
     # first, then verify actual glyph names and positions, not just table presence.
     with TTFont(path, recalcTimestamp=False) as original:
@@ -28,10 +28,12 @@ def shape(path, text):
     data = buf.getvalue()
     with TTFont(io.BytesIO(data)) as font:
         hb_font = hb.Font(hb.Face(data))
+        if variations:
+            hb_font.set_variations(variations)
         buffer = hb.Buffer()
         buffer.add_str(text)
         buffer.guess_segment_properties()
-        hb.shape(hb_font, buffer)
+        hb.shape(hb_font, buffer, features or {})
         return [(font.getGlyphName(i.codepoint), p.x_advance, p.x_offset, p.y_offset)
                 for i, p in zip(buffer.glyph_infos, buffer.glyph_positions)]
 
@@ -54,8 +56,12 @@ class WebFontTests(unittest.TestCase):
         cls.site = cls.root / "site"
         subprocess.run([sys.executable, str(ROOT / "scripts/build_font.py"),
                         "--output", str(cls.full.parent)], check=True)
+        cls.variable = cls.full.parent / "GridLine-Variable.ttf"
+        subprocess.run([sys.executable, str(ROOT / "scripts/build_variable.py"),
+                        "--source", str(cls.full), "--output", str(cls.full.parent)], check=True)
         subprocess.run([sys.executable, str(ROOT / "scripts/build_webfonts.py"),
-                        "--source", str(cls.full), "--output", str(cls.site)], check=True)
+                        "--source", str(cls.full), "--variable", str(cls.variable),
+                        "--output", str(cls.site)], check=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -72,14 +78,15 @@ class WebFontTests(unittest.TestCase):
         self.assertLess(text.stat().st_size, self.full.stat().st_size)
         css = (self.site / "gridline.css").read_text(encoding="utf-8")
         faces = re.findall(r"@font-face\s*\{([^}]*)\}", css)
-        self.assertEqual(len(faces), 2)
+        self.assertEqual(len(faces), 6)
         for face, file, expected in zip(faces, (text, symbols), (text_set, symbol_set)):
             self.assertIn(file.name, face)
             self.assertIn("font-display: swap", face)
             self.assertEqual(parse_ranges(re.search(r"unicode-range:\s*([^;]+)", face)[1]), expected)
         with zipfile.ZipFile(self.site / "GridLine-Webfonts.zip") as archive:
             self.assertEqual(set(archive.namelist()),
-                             {"gridline.css", text.name, symbols.name, "LICENSE.txt"})
+                             {"gridline.css", text.name, symbols.name, "GridLine-Variable-text.woff2",
+                              "GridLine-Variable-symbols.woff2", "LICENSE.txt"})
             self.assertIsNone(archive.testzip())
 
     def test_subsets_preserve_shaping(self):
@@ -92,11 +99,26 @@ class WebFontTests(unittest.TestCase):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(symbols, sample))
 
+    def test_variable_subset_shaping_at_axis_extremes(self):
+        for width in (75, 100, 125):
+            for slant in (-12, 0):
+                for sample, features in (("AV x\u0304", {}), ("abcé x\u0304", {"smcp": True})):
+                    with self.subTest(width=width, slant=slant, sample=sample):
+                        location = {"wdth": width, "slnt": slant}
+                        full = shape(self.variable, sample, location, features)
+                        subset = shape(self.site / "GridLine-Variable-text.woff2", sample, location, features)
+                        # WOFF2 subsetting strips names of unencoded small caps.
+                        self.assertEqual([item[1:] for item in full], [item[1:] for item in subset])
+                        if features:
+                            plain = shape(self.site / "GridLine-Variable-text.woff2", sample, location)
+                            self.assertNotEqual(subset[0][0], plain[0][0])
+
     def test_committed_cdn_assets_are_current(self):
         # These small generated files are deliberately tracked so jsDelivr can
         # serve a public commit/tag without relying on GitHub release redirects.
         for name in ("gridline.css", "GridLine-Regular-text.woff2",
-                     "GridLine-Regular-symbols.woff2", "LICENSE.txt"):
+                     "GridLine-Regular-symbols.woff2", "GridLine-Variable-text.woff2",
+                     "GridLine-Variable-symbols.woff2", "LICENSE.txt"):
             with self.subTest(file=name):
                 self.assertEqual((self.site / name).read_bytes(), (ROOT / "cdn" / name).read_bytes(),
                                  "Run python scripts/sync_cdn.py and commit the results")
@@ -104,9 +126,10 @@ class WebFontTests(unittest.TestCase):
     def test_web_build_is_reproducible(self):
         other = self.root / "second"
         subprocess.run([sys.executable, str(ROOT / "scripts/build_webfonts.py"),
-                        "--source", str(self.full), "--output", str(other)], check=True)
+                        "--source", str(self.full), "--variable", str(self.variable), "--output", str(other)], check=True)
         for name in ("gridline.css", "GridLine-Regular-text.woff2",
-                     "GridLine-Regular-symbols.woff2", "GridLine-Webfonts.zip"):
+                     "GridLine-Regular-symbols.woff2", "GridLine-Variable-text.woff2",
+                     "GridLine-Variable-symbols.woff2", "GridLine-Webfonts.zip"):
             self.assertEqual((self.site / name).read_bytes(), (other / name).read_bytes())
 
 

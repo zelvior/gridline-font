@@ -21,6 +21,8 @@ from fontTools.pens.transformPen import TransformPen
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "sources" / "glyphs.json"
 HORIZONTAL_SCALE = 1.3
+SMALLCAP_X_SCALE = 0.86
+SMALLCAP_Y_SCALE = 0.75
 
 
 def outline(shape, width, clockwise):
@@ -88,7 +90,7 @@ def clean_outline(path, transform):
     return cleaned
 
 
-def add_layout_features(font, glyph_names, paths, advances):
+def add_layout_features(font, glyph_names, paths, advances, smallcaps):
     """Add a small, reviewable kern set and attachment for supported accents."""
     above_marks = "\u0300\u0301\u0302\u0303\u0304\u0308\u030a\u030c"
     below_marks = "\u0327"
@@ -122,6 +124,13 @@ def add_layout_features(font, glyph_names, paths, advances):
         center = advances[name] // 2
         lines.append(f"pos base {name} <anchor {center} {top}> mark @TOP "
                      f"<anchor {center} 0> mark @BOTTOM;")
+    for base, name in smallcaps.items():
+        bounds = paths[base].bounds
+        if bounds:
+            top = round(bounds[3] * SMALLCAP_Y_SCALE + 60)
+            center = advances[name] // 2
+            lines.append(f"pos base {name} <anchor {center} {top}> mark @TOP "
+                         f"<anchor {center} 0> mark @BOTTOM;")
     lines.append("} mark;")
     # Position additional marks above or below the preceding mark. Bounds here
     # are in source coordinates; combining glyphs are translated at build time.
@@ -137,6 +146,19 @@ def add_layout_features(font, glyph_names, paths, advances):
             bottom = round(paths[name].bounds[1] - 60)
             lines.append(f"pos mark {name} <anchor {mark_anchor_x} {bottom}> mark @BOTTOM;")
     lines.append("} mkmk;")
+    # Small capitals are preliminary scaled designs, not yet optically corrected.
+    lines.append("feature smcp {")
+    for char, name in glyph_names.items():
+        upper = char.upper()
+        if char.islower() and len(upper) == 1 and upper in glyph_names:
+            base = glyph_names[upper]
+            if base in smallcaps:
+                lines.append(f"sub {name} by {smallcaps[base]};")
+    lines.append("} smcp;")
+    lines.append("feature c2sc {")
+    for base, name in smallcaps.items():
+        lines.append(f"sub {base} by {name};")
+    lines.append("} c2sc;")
     # Manual pairs are intentionally conservative until a full spacing review.
     kern_pairs = {
         "AV": -90, "AW": -75, "AY": -90, "VA": -90, "WA": -75, "YA": -90,
@@ -184,7 +206,10 @@ def build(data, output, version, is_ttf):
     if len(set(glyph_names.values())) != len(glyph_names):
         raise ValueError("Source contains duplicate glyph names")
     name_to_char = {name: char for char, name in glyph_names.items()}
-    glyph_order = [".notdef", "space"] + list(glyph_names.values())
+    smallcaps = {name: f"{name}.sc" for char, name in glyph_names.items()
+                 if char.isupper() and len(char.lower()) == 1 and char.lower() in glyph_names}
+    smallcap_bases = {name: base for base, name in smallcaps.items()}
+    glyph_order = [".notdef", "space"] + list(glyph_names.values()) + list(smallcaps.values())
     advances = {name: data["advanceWidth"] for name in glyph_order}
     advances["space"] = round(data["advanceWidth"] / 2)
     for char, name in glyph_names.items():
@@ -194,12 +219,15 @@ def build(data, output, version, is_ttf):
     for char, name in glyph_names.items():
         if unicodedata.category(char).startswith("M"):
             advances[name] = 0
+    for base, name in smallcaps.items():
+        advances[name] = round(advances[base] * SMALLCAP_X_SCALE)
     outlines = {".notdef": [[[100, 0], [100, 700], [460, 700], [460, 0], [100, 0]],
                             [[100, 0], [460, 700]], [[100, 700], [460, 0]]],
                 "space": []}
     outlines.update({glyph_names[c]: strokes for c, strokes in chars.items()})
     paths = {name: outline(strokes, data["strokeWidth"], clockwise=is_ttf)
              for name, strokes in outlines.items()}
+    paths.update({name: paths[base] for base, name in smallcaps.items()})
     font = FontBuilder(data["unitsPerEm"], isTTF=is_ttf)
     font.setupGlyphOrder(glyph_order)
     font.setupCharacterMap({32: "space", 0x00A0: "space", **{ord(c): n for c, n in glyph_names.items()}})
@@ -212,7 +240,11 @@ def build(data, output, version, is_ttf):
         # The drawing grid used a 700-unit cell before horizontal scaling.
         # Center each glyph within its own requested advance width.
         horizontal_padding = (advances[name] - 700 * HORIZONTAL_SCALE) / 2
-        if char and unicodedata.category(char).startswith("M"):
+        if name in smallcap_bases:
+            scale_x = HORIZONTAL_SCALE * SMALLCAP_X_SCALE
+            transform = (scale_x, 0, 0, SMALLCAP_Y_SCALE,
+                         advances[name] / 2 - 280 * scale_x, 0)
+        elif char and unicodedata.category(char).startswith("M"):
             transform = (HORIZONTAL_SCALE, 0, 0, 1, -data["advanceWidth"] / 2,
                          0 if char == "\u0327" else 750)
         elif char.islower() and not (isinstance(chars[char], dict) and
@@ -252,7 +284,7 @@ def build(data, output, version, is_ttf):
     # This preserves semantic-version ordering in the OpenType head table.
     major, minor, patch = map(int, version.split("."))
     font.font["head"].fontRevision = major + minor / 100 + patch / 10000
-    add_layout_features(font, glyph_names, paths, advances)
+    add_layout_features(font, glyph_names, paths, advances, smallcaps)
     font.save(output)
 
 

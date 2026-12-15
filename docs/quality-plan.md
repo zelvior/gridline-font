@@ -34,3 +34,15 @@ match. In particular, its plain A and accented A have different crossbars.
 5. Review final coverage, naming, and release assets before publishing a stable
    version. A CDN URL pinned to a development commit is not a substitute for a
    reviewed release.
+
+## Family-specific work still needed
+
+- Draw and review compatible weight masters before claiming Thin through Black,
+  Bold Italic, or a `wght` axis. The current transformations only change width
+  and slant, not stroke weight.
+- Correct transformed widths and obliques optically (the regular lowercase is
+  already slanted in places), inspect counters and collisions, and review small
+  caps individually rather than relying on scaled capitals.
+- Test `smcp`/`c2sc`, variable axes, and static installation in target desktop
+  apps and browsers; add a variable CFF2 OTF only when properly supported and
+  tested. Automation verifies selected shaping, not comprehensive rendering.

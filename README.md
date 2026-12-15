@@ -25,10 +25,40 @@ mark-to-mark stacking, and a set of kerning pairs covering supported
 precomposed accented variants. Applications with OpenType shaping can position
 these marks and use the pair adjustments; there is also a basic fallback
 position for marks in simpler renderers. Full language coverage, comprehensive
-kerning, additional styles, and a glyph-by-glyph visual match are not yet
+kerning, a complete weight family, and a glyph-by-glyph visual match are not yet
 implemented.
 Unsupported characters may fall back to another font or display a missing-glyph
 box. This is not yet a complete release of the full specimen.
+
+## Family status
+
+This is an **incomplete, experimental family**, not a production-ready typeface.
+The following are built now:
+
+| Style | TTF | CFF OTF | Notes |
+| --- | --- | --- | --- |
+| Regular | yes | yes | Reference-derived base |
+| Italic | yes | yes | Mechanically slanted (oblique), not a separately drawn italic |
+| Condensed / Expanded | yes | yes | 75% / 125% horizontal scaling |
+| Condensed Italic / Expanded Italic | yes | yes | Combined width and oblique transforms |
+| Variable | yes | no | Continuous `wdth` 75–125 and `slnt` −12–0; **no weight axis** |
+| Small caps | OpenType feature | OpenType feature | Provisional scaled capitals, not separate fonts |
+
+Thin/Hairline, Light, Medium, Semi-Bold, Bold, Bold Italic, Extra-Bold and Black
+are **not implemented**. They need individually drawn, interpolation-compatible
+masters and visual review; changing a filename or stretching outlines would not
+produce reliable weights. The variable font only covers width and slant, and is
+TTF/OpenType glyf, not a variable CFF2 OTF. Some applications lack support for
+variable fonts or small-cap features; use a static style where needed.
+
+Small caps use `smcp` (lowercase to small caps) and `c2sc` (capitals to small
+caps) for supported letter pairs. The preliminary shapes are mechanically
+scaled rather than optically corrected, and substitutions are limited to the
+characters with corresponding uppercase/lowercase outlines. Underline and
+strikethrough are **text decorations**, not separate font files; use your
+application's underline/strikethrough controls or CSS below. The font does not
+bake lines into glyphs, so a line can extend across word spacing.
+See [family and usage details](docs/family.md) for implementation and limitations.
 
 ## Source and local build
 
@@ -52,12 +82,16 @@ python3 -m venv .venv
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 python scripts/build_font.py --version 0.1.0
-python scripts/build_webfonts.py
+python scripts/build_variable.py
+python scripts/package_family.py
+python scripts/build_webfonts.py --variable build/GridLine-Variable.ttf
 ```
 
-The output files are `build/GridLine-Regular.ttf` and
-`build/GridLine-Regular.otf`. The web build creates `build/cdn/gridline.css`,
-two WOFF2 subsets, and a self-hosting ZIP. The build directory is intentionally
+The family ZIP is `build/GridLine-Family.zip`, containing `.ttf/` and `.otf/`
+folders and the license. The variable font is in `.ttf/` only; folders beginning
+with a dot may be hidden by your file manager. Individual files are also in
+`build/`. The web build creates `build/cdn/gridline.css`, regular and variable
+WOFF2 subsets, and a self-hosting ZIP. The build directory is intentionally
 untracked.
 The build defaults to the committed `VERSION` file and deterministic timestamps;
 set `SOURCE_DATE_EPOCH` to use a different reproducible timestamp. Version strings
@@ -93,6 +127,12 @@ redirects. Replace `COMMIT_OR_TAG` with a published commit SHA or tag:
 
 ```css
 .brand { font-family: 'GridLine', sans-serif; }
+/* Experimental width/slant variable face; values use registered OpenType axes. */
+.wide { font-family: 'GridLine Variable', sans-serif;
+        font-variation-settings: 'wdth' 125, 'slnt' -12; }
+.small-caps { font-feature-settings: 'smcp' 1, 'c2sc' 1; }
+.underlined { text-decoration-line: underline; }
+.struck { text-decoration-line: line-through; }
 ```
 
 Use a specific commit or version tag rather than a moving branch or `latest`.
@@ -101,7 +141,8 @@ are **work in progress**, not a reviewed stable release.
 
 The CSS uses `font-display: swap` and exact `unicode-range` declarations:
 browsers load the WOFF2 text and/or symbol subset needed for the page, rather
-than the full TTF or OTF. This is subset-based, not a separate download per
+than the full TTF or OTF. The variable subsets cover the available condensed,
+expanded, and oblique combinations; select `GridLine Variable` explicitly. This is subset-based, not a separate download per
 glyph. Letters and combining marks stay together so shaping works. Unsupported
 characters fall back to another font; text using both groups can load both.
 No JavaScript is required on consuming pages.
@@ -127,7 +168,8 @@ run **Release font** from the Actions tab on the desired branch or commit and
 enter the exact version in `VERSION` (for example, `0.1.0`). It tests and builds
 the font, verifies the CDN assets, then creates tag `v0.1.0` at the selected
 commit and a GitHub Release with the
-consistently named TTF, OTF, webfont ZIP, and license attached. It refuses to reuse an
+family ZIP, webfont ZIP, and license attached. The family ZIP contains only
+the currently implemented styles listed above. It refuses to reuse an
 existing tag. The workflow needs `contents: write` and the repository's Actions
 settings and tag protection rules must allow release creation. Run it only for
 commits you intend to release; a release contains the current incomplete font.

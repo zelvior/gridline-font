@@ -23,7 +23,7 @@
     caps.checked = false; tabular.checked = false; input.value = defaults.text; updateTester(); input.focus();
   });
   // Keep immutable GitHub-backed URLs pinned to an already published font commit.
-  const revision = 'd37961c0d71ad57863fbffe637a3120764dfb803';
+  const revision = 'e04ed7c53acc1b8e23224fb22f8512c8f323b828';
   const sources = {
     jsdelivr: [`https://cdn.jsdelivr.net/gh/zelvior/gridline-font@${revision}/cdn/gridline.css`, 'PINNED TO A DEVELOPMENT COMMIT'],
     githack: [`https://rawcdn.githack.com/zelvior/gridline-font/${revision}/cdn/gridline.css`, 'PINNED TO A DEVELOPMENT COMMIT'],

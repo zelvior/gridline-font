@@ -9,15 +9,20 @@ and proportions still need visual review and refinement against the reference.
 
 The regular style includes **basic printable ASCII**, selected precomposed
 Latin accented letters and ligatures, card suits, and selected typographic,
-currency, mathematical, arrow, and technical-bracket symbols. See
-[`sources/glyphs.json`](sources/glyphs.json) for the exact character set. The
+currency, mathematical, arrow, and technical-bracket symbols. The manually
+transcribed [specimen coverage checklist](sources/specimen-coverage.json) is
+checked in both built formats; ambiguous marks in the image may have other
+interpretations. See [`sources/glyphs.json`](sources/glyphs.json) for the
+editable characters, plus ordinary space and non-breaking space. The
 stylized A has no crossbar, and lowercase leans forward, as in the reference.
 
-There is basic OpenType positioning for nine combining marks and a small set of
-kerning pairs, including supported precomposed accented variants. Applications with OpenType shaping can place supported marks and
-use the pair adjustments; there is also a basic fallback position for marks in
-simpler renderers. Stacked marks, full language coverage, comprehensive kerning,
-additional styles, and some specimen symbols are not yet implemented.
+There is OpenType positioning for nine combining marks, including basic
+mark-to-mark stacking, and a set of kerning pairs covering supported
+precomposed accented variants. Applications with OpenType shaping can position
+these marks and use the pair adjustments; there is also a basic fallback
+position for marks in simpler renderers. Full language coverage, comprehensive
+kerning, additional styles, and a glyph-by-glyph visual match are not yet
+implemented.
 Unsupported characters may fall back to another font or display a missing-glyph
 box. This is not yet a complete release of the full specimen.
 
@@ -45,8 +50,11 @@ The output files are `build/GridLine-Regular.ttf` and
 `build/GridLine-Regular.otf`. The build directory is intentionally untracked.
 The build defaults to version `0.1.0` and deterministic timestamps; set
 `SOURCE_DATE_EPOCH` to use a different reproducible timestamp. Version strings
-must be numeric `major.minor.patch`, without a `v` prefix. For building without
-running tests, `requirements.txt` contains only the build dependencies.
+must be numeric `major.minor.patch`, without a `v` prefix. Major is limited to
+32767 and minor and patch to 99. To preserve version ordering in OpenType's
+fixed-point `head.fontRevision`, `1.2.3` is encoded as approximately `1.0203`;
+the name table and release retain the full semantic version. For building
+without running tests, `requirements.txt` contains only the build dependencies.
 
 ### Preview
 

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version as major.minor.patch (for example, 0.1.0)'
+        description: 'Version major.minor.patch (minor and patch each 0–99)'
         required: true
         type: string
 

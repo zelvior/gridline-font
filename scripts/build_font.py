@@ -78,6 +78,20 @@ def add_layout_features(font, glyph_names, paths, advances):
         lines.append(f"pos base {name} <anchor {center} {top}> mark @TOP "
                      f"<anchor {center} 0> mark @BOTTOM;")
     lines.append("} mark;")
+    # Position additional marks above or below the preceding mark. Bounds here
+    # are in source coordinates; combining glyphs are translated at build time.
+    lines.append("feature mkmk {")
+    for char in above_marks:
+        if char in glyph_names:
+            name = glyph_names[char]
+            top = round(750 + paths[name].bounds[3] + 60)
+            lines.append(f"pos mark {name} <anchor -350 {top}> mark @TOP;")
+    for char in below_marks:
+        if char in glyph_names:
+            name = glyph_names[char]
+            bottom = round(paths[name].bounds[1] - 60)
+            lines.append(f"pos mark {name} <anchor -350 {bottom}> mark @BOTTOM;")
+    lines.append("} mkmk;")
     # Manual pairs are intentionally conservative until a full spacing review.
     kern_pairs = {
         "AV": -90, "AW": -75, "AY": -90, "VA": -90, "WA": -75, "YA": -90,
@@ -85,6 +99,20 @@ def add_layout_features(font, glyph_names, paths, advances):
         "Vo": -55, "Va": -45, "Ve": -55, "Wo": -40, "Wa": -35,
         "Yo": -70, "Ya": -60, "Ye": -70, "LT": -55, "LV": -60, "LW": -50,
         "LY": -75, "FA": -45, "PA": -55,
+        "AO": -25, "AC": -25, "AG": -25, "AU": -20,
+        "OT": -35, "OV": -40, "OW": -30, "OY": -45,
+        "CT": -25, "CV": -30, "CY": -35, "GA": -20, "GT": -25,
+        "RT": -25, "RV": -30, "RW": -25, "RY": -40,
+        "LP": -20, "Ty": -35, "Tw": -30,
+        "Tu": -50, "Ts": -55, "Tc": -75, "Td": -60, "Tg": -60,
+        "Ti": -25, "Vu": -35, "Vy": -25, "Vs": -35, "Vc": -55,
+        "Wu": -25, "Ws": -25, "Wc": -40, "Yu": -45, "Ys": -50,
+        "Yc": -70, "Yp": -40, "Fa": -40, "Fe": -45, "Fo": -45,
+        "Pa": -35, "Pe": -40, "Po": -40,
+        "A'": -45, 'A"': -45, "A’": -45,
+        "F.": -70, "F,": -70, "P.": -90, "P,": -90,
+        "T.": -65, "T,": -65, "V.": -80, "V,": -80,
+        "W.": -65, "W,": -65, "Y.": -90, "Y,": -90,
     }
     # Include precomposed accented forms in the same classes as their base.
     # A pair such as ÁV should space like AV in both NFC and NFD input.
@@ -126,7 +154,7 @@ def build(data, output, version, is_ttf):
              for name, strokes in outlines.items()}
     font = FontBuilder(data["unitsPerEm"], isTTF=is_ttf)
     font.setupGlyphOrder(glyph_order)
-    font.setupCharacterMap({32: "space", **{ord(c): n for c, n in glyph_names.items()}})
+    font.setupCharacterMap({32: "space", 0x00A0: "space", **{ord(c): n for c, n in glyph_names.items()}})
     metrics = {}
     glyphs = {}
     for name in glyph_order:
@@ -153,7 +181,7 @@ def build(data, output, version, is_ttf):
             "version": version,
         }, glyphs, {})
     font.setupHorizontalMetrics(metrics)
-    font.setupHorizontalHeader(ascent=1200, descent=-300)
+    font.setupHorizontalHeader(ascent=1400, descent=-400)
     font.setupNameTable({
         "familyName": "GridLine", "styleName": "Regular",
         "uniqueFontIdentifier": f"GridLine Regular {version}",
@@ -161,10 +189,14 @@ def build(data, output, version, is_ttf):
         "version": f"Version {version}",
     })
     font.setupOS2(sTypoAscender=1200, sTypoDescender=-300, sTypoLineGap=0,
-                  usWinAscent=1200, usWinDescent=300, sxHeight=0, sCapHeight=700)
+                  usWinAscent=1400, usWinDescent=650, sxHeight=0, sCapHeight=700)
     font.setupPost()
     # FontTools honors SOURCE_DATE_EPOCH for reproducible created/modified timestamps.
     font.setupMaxp()
+    # Fixed 16.16 can encode two decimal digits for each of minor and patch.
+    # This preserves semantic-version ordering in the OpenType head table.
+    major, minor, patch = map(int, version.split("."))
+    font.font["head"].fontRevision = major + minor / 100 + patch / 10000
     add_layout_features(font, glyph_names, paths, advances)
     font.save(output)
 
@@ -176,6 +208,9 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", args.version):
         parser.error("version must be major.minor.patch, without a v prefix or leading zeroes")
+    major, minor, patch = map(int, args.version.split("."))
+    if major > 32767 or minor > 99 or patch > 99:
+        parser.error("version components must be major <= 32767, minor <= 99, patch <= 99")
     os.environ.setdefault("SOURCE_DATE_EPOCH", "0")
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
     args.output.mkdir(parents=True, exist_ok=True)

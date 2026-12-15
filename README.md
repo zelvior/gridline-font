@@ -1,5 +1,7 @@
 # GridLine
 
+[![DOI](https://zenodo.org/badge/github/1497971251.svg)](https://doi.org/10.5281/zenodo.25255984)
+
 GridLine is a work-in-progress geometric, tech-inspired display font designed
 and built solely by **Zelvior in Pakistan**, based on the
 [provided specimen](docs/specimen-reference.png). The uppercase and lowercase

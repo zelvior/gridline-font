@@ -14,6 +14,9 @@ match. In particular, its plain A and accented A have different crossbars.
   accents, and stacked marks. Contextual dotless i/j substitutions are tested
   with above and below combining marks. Web subsets are checked for exact
   coverage, matching shaping, and repeatable WOFF2 output.
+- Every ASCII letter/digit and selected punctuation pair is checked for actual
+  outline intersections in static styles and two intermediate variable
+  instances. Passing this does not establish optically correct spacing.
 - The `A`, `B`, `C`, `O`, and `0` outlines have initial manual refinements in
   `sources/refinements.json`, reapplied after retracing. Decomposable accented
   forms now use their base letter plus a shared mark; other traces still need
@@ -26,12 +29,16 @@ match. In particular, its plain A and accented A have different crossbars.
   height. Slashed Ø/ø derive from the finished O/o shapes, with matching
   kerning classes and tested open counters;
   this deliberately resolves inconsistencies in the reference's separate traces.
-- The C/D/E/F/G/H/I/J/K/L/M/N/S/T/U/V/W/X/Y/Z capitals and b/d/f/h/i/j/k/l/t/v/w/x lowercase have
+- The C/D/E/F/G/H/I/J/K/L/M/N/S/T/U/V/W/X/Y/Z capitals and a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/q/r/t/u/v/w/x/y/z lowercase have
   editable corrections for legibility, ascender height, dots or distorted traced
   strokes. D has a consistent open counter; J, L and Z now sit on the
   shared cap baseline rather than their uneven traced edges. K/M/V/W/X/Y
   have corrected joins and baseline alignment, with symmetric M/V/W/X/Y
-  outlines; V mirrors the unbarred A and accented Y follows the updated Y. B and Greek Β now have two counters; lowercase β has a distinct
+  outlines; V mirrors the unbarred A and accented Y follows the updated Y.
+  Lowercase a/c/e/m/n/r/u/y/z have cleaner counters, joins and baselines; h
+  shares its shoulder with n while keeping an editable ascender. Accented
+  variants follow their base shapes. B and Greek Β now have two counters;
+  lowercase β has a distinct
   open lower bowl. P and R share a bowl; Q and Ø derive from the corrected O
   with independently editable tails or slash.
   The b/d/p/q/g bowls now derive from the final o contour with separate editable

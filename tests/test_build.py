@@ -91,6 +91,8 @@ class BuildTests(unittest.TestCase):
             for key, value in refinement.items():
                 self.assertEqual(SOURCE_DATA["glyphs"][char][key], value, (char, key))
         self.assertEqual(len(SOURCE_DATA["glyphs"]["C"]["contours"]), 1)
+        self.assertEqual(SOURCE_DATA['glyphs']['h']['contours'], SOURCE_DATA['glyphs']['n']['contours'])
+        self.assertTrue(SOURCE_DATA['glyphs']['h']['polygons'])  # Independent ascender.
         # V mirrors A's unbarred outer contour at the common cap height.
         a = SOURCE_DATA['glyphs']['A']['contours'][0]
         v = SOURCE_DATA['glyphs']['V']['contours'][0]
@@ -399,7 +401,7 @@ class BuildTests(unittest.TestCase):
             # Currency glyphs must follow later edits to their shared bases.
             refinements_path = root / 'sources/refinements.json'
             refinements = json.loads(refinements_path.read_text(encoding='utf-8'))
-            for char in 'SCoOP':
+            for char in 'SCoOPn':
                 refinements[char]['contours'][0][0][0] -= 5
             refinements_path.write_text(json.dumps(refinements, ensure_ascii=False), encoding='utf-8')
             subprocess.run([sys.executable, str(root / 'scripts/trace_reference.py')], check=True)
@@ -409,6 +411,8 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(updated['Q']['contours'], updated['O']['contours'])
             self.assertEqual(updated['Ø']['contours'], updated['O']['contours'])
             self.assertEqual(updated['R']['contours'], updated['P']['contours'])
+            self.assertEqual(updated['h']['contours'], updated['n']['contours'])
+            self.assertNotEqual(updated['n']['contours'], SOURCE_DATA['glyphs']['n']['contours'])
             self.assertNotEqual(updated['O']['contours'], SOURCE_DATA['glyphs']['O']['contours'])
             self.assertNotEqual(updated['P']['contours'], SOURCE_DATA['glyphs']['P']['contours'])
             for char in 'bdpqgø':

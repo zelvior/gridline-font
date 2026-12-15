@@ -1,4 +1,6 @@
 import io
+import itertools
+import string
 import math
 from pathlib import Path
 import subprocess
@@ -151,7 +153,7 @@ class FamilyTests(unittest.TestCase):
         self.assertLess(font['hmtx'][cmap[ord('I')]][0], 400)
         # For these variants the initial contours must be the exact base
         # translated horizontally, not separately traced substitute letters.
-        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë"), ("o", "ö"), ("o", "ó"), ("O", "Ö"), ("O", "Ó"), ("Z", "Ž"), ("Y", "Ý"), ("Y", "Ÿ")):
+        for plain, accented in (("A", "Á"), ("a", "á"), ("c", "ç"), ("C", "Ç"), ("e", "ë"), ("n", "ñ"), ("u", "ü"), ("y", "ý"), ("z", "ž"), ("o", "ö"), ("o", "ó"), ("O", "Ö"), ("O", "Ó"), ("Z", "Ž"), ("Y", "Ý"), ("Y", "Ÿ")):
             base = glyf[cmap[ord(plain)]]
             variant = glyf[cmap[ord(accented)]]
             count = len(base.coordinates)
@@ -289,6 +291,95 @@ class FamilyTests(unittest.TestCase):
         with TTFont(variable) as font:
             for width, slant in ((87, -6), (110, -3)):
                 check_glyphs(font, width, slant, {'wdth': width, 'slnt': slant})
+
+    def test_refined_lowercase_across_family(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        # Probe in editable source coordinates: enclosed counters, open bowls,
+        # stem joins, the diagonal, and the descender must survive transforms.
+        tests = {
+            'a': (65, [((240, 150), False), ((100, 140), True), ((350, 50), True)]),
+            'c': (65, [((100, 250), True), ((250, 250), False), ((250, 45), True)]),
+            'e': (65, [((250, 350), False), ((250, 250), True), ((450, 150), False)]),
+            'h': (65, [((100, 580), True), ((250, 250), False), ((400, 200), True)]),
+            'm': (35, [((75, 200), True), ((200, 200), False), ((290, 200), True),
+                       ((405, 200), False), ((500, 200), True)]),
+            'n': (65, [((100, 200), True), ((260, 200), False), ((420, 200), True)]),
+            'r': (65, [((100, 200), True), ((300, 200), False), ((300, 450), True)]),
+            'u': (65, [((100, 300), True), ((250, 300), False), ((250, 45), True)]),
+            'y': (70, [((270, 100), True), ((100, 250), False), ((200, -170), True)]),
+            'z': (65, [((270, 250), True), ((100, 250), False), ((270, 40), True)]),
+        }
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'),
+                  (125, -12, 'ExpandedItalic'))
+        variable = self.out / 'GridLine-Variable.ttf'
+
+        def check(font, width, slant, location=None):
+            gs = font.getGlyphSet(location=location)
+            for char, (min_x, probes) in tests.items():
+                glyph = gs[font.getBestCmap()[ord(char)]]
+                bounds = BoundsPen(gs)
+                glyph.draw(bounds)
+                self.assertEqual((bounds.bounds[1], bounds.bounds[3]),
+                                 (-220 if char == 'y' else 0, 620 if char == 'h' else 500), char)
+                for (x, y), ink in probes:
+                    normalized_x = 70 + (x - min_x) * 1.3
+                    point = (normalized_x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    glyph.draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point, width, slant))
+
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f'GridLine-{style}.{ext}') as font:
+                    check(font, width, slant)
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', 'acehmnruyz áçéñüýÿž'),
+                             shape(variable, 'acehmnruyz áçéñüýÿž',
+                                   variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                check(font, width, slant, {'wdth': width, 'slnt': slant})
+
+    def test_ascii_pairs_do_not_have_ink_collisions(self):
+        # Check actual outlines at shaped positions, rather than only bounding
+        # boxes. This detects hard collisions but is not an optical kerning audit.
+        import pathops
+
+        chars = string.ascii_letters + string.digits + ".,!?;:'\""
+        styles = [(self.out / f'GridLine-{s}.ttf', None) for s in STYLES]
+        styles += [(self.out / 'GridLine-Variable.ttf', {'wdth': 87, 'slnt': -6}),
+                   (self.out / 'GridLine-Variable.ttf', {'wdth': 110, 'slnt': -3})]
+        for path, location in styles:
+            data = path.read_bytes()
+            with self.subTest(font=path.name, location=location), TTFont(io.BytesIO(data)) as font:
+                gs, cmap = font.getGlyphSet(location=location), font.getBestCmap()
+                outlines = {}
+                for char in chars:
+                    outline = pathops.Path()
+                    gs[cmap[ord(char)]].draw(outline.getPen())
+                    outlines[char] = outline
+                hb_font = hb.Font(hb.Face(data))
+                if location:
+                    hb_font.set_variations(location)
+                for left, right in itertools.product(chars, repeat=2):
+                    first, second = outlines[left], outlines[right]
+                    _, y0, x1, y1 = first.bounds
+                    next_x0, next_y0, _, next_y1 = second.bounds
+                    if y1 <= next_y0 or next_y1 <= y0:
+                        continue
+                    buf = hb.Buffer()
+                    buf.add_str(left + right)
+                    buf.guess_segment_properties()
+                    hb.shape(hb_font, buf)
+                    self.assertEqual(len(buf.glyph_positions), 2, left + right)
+                    p, q = buf.glyph_positions
+                    shift = p.x_advance + q.x_offset - p.x_offset
+                    if x1 <= shift + next_x0:
+                        continue
+                    overlap = pathops.op(first, second.transform(translateX=shift),
+                                         pathops.PathOp.INTERSECTION)
+                    self.assertLessEqual(abs(overlap.area), 1, (path.name, location, left + right))
 
     def test_stacked_mark_placement_and_windows_headroom(self):
         # Inspect shaped positions, not only the presence of GPOS tables. Glyph

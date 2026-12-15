@@ -180,6 +180,8 @@ def main():
     # editable leg/tail after the shared outlines have been refined.
     for char, base in (("R", "P"), ("Q", "O")):
         glyphs[char] = {**glyphs[char], "contours": glyphs[base]["contours"]}
+    # The h shoulder follows n; its separately editable ascender is unioned at build time.
+    glyphs["h"] = {**glyphs["h"], "contours": glyphs["n"]["contours"]}
     # Related lowercase bowls share o's final contour geometry. The stem and
     # descender polygons above remain independent editable refinements.
     for char in "bdpqg":

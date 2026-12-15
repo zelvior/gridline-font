@@ -16,7 +16,7 @@ preview do **not** become the public site until merged into `main` and Pages has
 completed its deployment. `.nojekyll` ensures the committed assets are served
 as files without Jekyll rewriting. Paths are relative, so the site also works
 under the project subpath. The static family ZIP in `downloads/` deliberately
-contains only the currently built, experimental styles and GPL-3.0 license.
+contains only the currently built, experimental styles, ZLUL-1.0 license and existing-rights notices.
 
 To update all tracked delivery files after changing font source or `VERSION`:
 
@@ -39,12 +39,19 @@ workspace, open its forwarded port rather than localhost.
 - **Self-host:** build and extract `GridLine-Webfonts.zip`; keep its CSS and
   WOFF2 files together and enable CORS if they will be loaded cross-origin.
 
+The CDN is a delivery mechanism, not permission for commercial use, modification,
+redistribution, or sublicensing. See [licensing](licensing.md). Earlier GPL
+grants and third-party terms remain applicable as described there.
+
 Use a published full commit SHA or release tag for the first two; the literal
 placeholder is not a usable URL. A Pages URL follows `main`, so it changes on
 subsequent deployments and cannot be pinned to a commit. Choose a single
 provider stylesheet. The website's copyable snippets use an immutable
-**development** commit; updating that example to a newer commit is a deliberate
-change, not an automatic stable release.
+**development** commit, not a stable release. After updating assets or the
+license, first commit the regenerated files, then update the commit SHA in
+`site-assets/site.js` to that asset commit and commit that change. Push both
+commits together. CDN smoke checks compare both the current and example URLs
+against the tracked files, including license and third-party notices.
 
 The CDN workflow checks jsDelivr and githack at the pushed commit: exact bytes,
 WOFF2 MIME and cross-origin headers. It also checks the exact commit used in the website snippets. A separate
@@ -62,7 +69,7 @@ structured data, and a sitemap at
 `https://zelvior.github.io/gridline-font/sitemap.xml`. `llms.txt` is a concise,
 optional machine-readable project summary; its adoption is not a standard or a
 ranking guarantee. Claims and structured data match the visible page, including
-the experimental status and GPL-3.0 license. Search engines choose whether to
+the experimental status and ZLUL-1.0 terms. Search engines choose whether to
 index content or show rich results; no metadata can guarantee ranking, traffic,
 AI citations, or virality.
 
@@ -83,7 +90,7 @@ is live:
 - Website: `https://zelvior.github.io/gridline-font/`
 - Description: `Experimental futuristic geometric display font, designed and built solely by Zelvior in Pakistan.`
 - Relevant topics: `font`, `typeface`, `typography`, `display-font`,
-  `variable-font`, `futuristic-font`, `geometric-font`, `open-source-font`,
+  `variable-font`, `futuristic-font`, `geometric-font`,
   `webfont`, `opentype`, `fonttools`, `github-pages`, `font-design`,
   `zelvior`, `pakistan`.
 

@@ -29,8 +29,9 @@ match. In particular, its plain A and accented A have different crossbars.
    browsers, including small-size rasterization and cross-origin web loading.
    The current builds are unhinted and have not had comprehensive cross-platform
    visual testing.
-4. Decide on the intended font license. The current repository license is
-   GPL-3.0 without a font exception; changing it requires the owner's decision.
+4. Review ZLUL-1.0, third-party rights and the earlier GPL-3.0 grants with
+   qualified counsel before commercial distribution. The profit-sharing
+   countries and calculation still need to be specified in authorization.
 5. Review final coverage, naming, and release assets before publishing a stable
    version. A CDN URL pinned to a development commit is not a substitute for a
    reviewed release.
@@ -74,7 +75,7 @@ full FontBakery pass or a production-readiness certification:
 
 FontBakery does not determine aesthetic quality. The family still needs the
 missing weight masters, optical and spacing corrections, complete coverage,
-hinting/small-size review, browser and desktop tests, and a licensing decision.
+hinting/small-size review, browser and desktop tests, and licensing review.
 The new TrueType prep table enables smart dropout control; it is **not** full
 hinting. Validation records are development artifacts, not proof of release
 quality. The release workflow creates prereleases until the project is ready

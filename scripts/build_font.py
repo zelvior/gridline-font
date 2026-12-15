@@ -290,6 +290,12 @@ def build(data, output, version, is_ttf):
     # preserve the semantic release version after the permitted semicolon.
     version_name = f"Version {major}.{minor:02d}{patch:02d}; release {version}"
     font.setupNameTable({
+        "copyright": "Copyright © Zelvior Labs. All rights reserved.",
+        "manufacturer": "Zelvior Labs", "designer": "Zelvior",
+        # Embed the complete license, so standalone fonts retain the terms even
+        # when copied without an archive or when a moving URL changes.
+        "licenseDescription": (ROOT / "LICENSE").read_text(encoding="utf-8").strip(),
+        "licenseInfoURL": "https://github.com/zelvior/gridline-font/blob/main/LICENSE",
         "familyName": "GridLine", "styleName": "Regular",
         "uniqueFontIdentifier": f"GridLine Regular {version}",
         "fullName": "GridLine Regular", "psName": "GridLine-Regular",

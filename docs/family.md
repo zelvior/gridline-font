@@ -9,7 +9,7 @@ actually produces, not a promise of an eventual finished family.
 
 Run the build commands in the [README](../README.md). `GridLine-Family.zip`
 contains `.ttf/` and `.otf/` directories (dot-prefixed folders can be hidden in
-file managers), plus `LICENSE.txt`. Each contains Regular, Italic, Condensed,
+file managers), plus `LICENSE.txt`, third-party notices and the previous GPL text. Each contains Regular, Italic, Condensed,
 CondensedItalic, Expanded and ExpandedItalic. `.ttf/` additionally contains
 `GridLine-Variable.ttf`; a variable OTF is **not** available. Each static OTF
 uses CFF outlines; static TTFs use glyf outlines. The variable is a glyf TTF.
@@ -85,3 +85,11 @@ After building, serve the repository locally (see the README) and open
 face and variable width/slant, toggle small caps and decorations, and print a
 proof. Verify font loading and inspect at different sizes and in target apps;
 the proof is a review aid, not an automated quality certification.
+
+## License
+
+The current Zelvior Labs-controlled materials are offered under
+[ZLUL-1.0](../LICENSE): personal use is free with attribution; commercial use,
+modification, and redistribution require authorization. CDN use is subject to
+the applicable license. Earlier GPL grants and third-party terms are not
+revoked; see [licensing](licensing.md).

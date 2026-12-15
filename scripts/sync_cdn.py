@@ -22,7 +22,9 @@ def main():
     destination.mkdir(exist_ok=True)
     for name in ("gridline.css", "GridLine-Regular-text.woff2",
                  "GridLine-Regular-symbols.woff2", "GridLine-Variable-text.woff2",
-                 "GridLine-Variable-symbols.woff2", "LICENSE.txt"):
+                 "GridLine-Variable-symbols.woff2", "LICENSE.txt", "THIRD_PARTY_NOTICES.md",
+                 "LICENSES/GPL-3.0-previous.txt"):
+        (destination / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "build" / "cdn" / name, destination / name)
         print(f"Synced {destination / name}")
 

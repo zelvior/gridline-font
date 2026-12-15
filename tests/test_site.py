@@ -57,10 +57,14 @@ class SiteTests(unittest.TestCase):
         work = next(item for item in graph if item['@type'] == 'CreativeWork')
         self.assertEqual(work['creator']['name'], 'Zelvior')
         self.assertEqual(work['creator']['homeLocation']['name'], 'Pakistan')
-        self.assertIn('GPL', (ROOT / 'llms.txt').read_text(encoding='utf-8'))
+        self.assertIn('ZLUL-1.0', (ROOT / 'llms.txt').read_text(encoding='utf-8'))
+        self.assertIn('authorization', work['conditionsOfAccess'])
+        self.assertIn('docs/licensing.md', work['usageInfo'])
         text = ' '.join(self.page.text).lower()
-        for term in ('solely by', 'zelvior', 'pakistan', 'not yet', 'gpl-3.0'):
+        for term in ('solely by', 'zelvior', 'pakistan', 'not yet', 'zlul-1.0', 'authorization'):
             self.assertIn(term, text)
+        self.assertNotIn('open source', text)
+        self.assertNotIn('open-source', text)
 
     def test_local_links_and_ids(self):
         self.assertEqual(len(self.page.ids), len(set(self.page.ids)))

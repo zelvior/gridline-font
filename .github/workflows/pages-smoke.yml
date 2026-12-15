@@ -18,8 +18,8 @@ jobs:
         run: |
           set -euo pipefail
           base="https://zelvior.github.io/gridline-font"
-          for file in index.html downloads/GridLine-Family.zip cdn/gridline.css cdn/GridLine-Regular-text.woff2 cdn/GridLine-Regular-symbols.woff2 cdn/GridLine-Variable-text.woff2 cdn/GridLine-Variable-symbols.woff2; do
-            output="$RUNNER_TEMP/$(basename "$file")"
+          for file in index.html LICENSE THIRD_PARTY_NOTICES.md downloads/GridLine-Family.zip cdn/LICENSE.txt cdn/THIRD_PARTY_NOTICES.md cdn/LICENSES/GPL-3.0-previous.txt cdn/gridline.css cdn/GridLine-Regular-text.woff2 cdn/GridLine-Regular-symbols.woff2 cdn/GridLine-Variable-text.woff2 cdn/GridLine-Variable-symbols.woff2; do
+            output="$RUNNER_TEMP/${file//\//_}"
             curl --fail --silent --show-error --location --retry 8 --retry-delay 5 --retry-all-errors \
               --dump-header "$output.headers" --output "$output" "$base/$file"
             cmp "$file" "$output"

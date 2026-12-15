@@ -39,7 +39,7 @@ jobs:
           python scripts/build_webfonts.py --variable build/GridLine-Variable.ttf
           python scripts/check_fontbakery.py
           cmp build/GridLine-Family.zip downloads/GridLine-Family.zip
-          for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 GridLine-Variable-text.woff2 GridLine-Variable-symbols.woff2 LICENSE.txt; do
+          for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 GridLine-Variable-text.woff2 GridLine-Variable-symbols.woff2 LICENSE.txt THIRD_PARTY_NOTICES.md LICENSES/GPL-3.0-previous.txt; do
             cmp "build/cdn/$file" "cdn/$file"
           done
       - name: Create tag and GitHub Release
@@ -57,5 +57,5 @@ jobs:
           fi
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
             --title "GridLine $tag" \
-            --notes "Work-in-progress font: regular, mechanically transformed width/oblique styles, provisional small caps, and a width/slant variable TTF. Weight styles and a variable OTF are not included. Coverage and spacing are incomplete. See README for details and licensing." \
-            build/GridLine-Family.zip build/cdn/GridLine-Webfonts.zip LICENSE
+            --notes "Work-in-progress font: regular, mechanically transformed width/oblique styles, provisional small caps, and a width/slant variable TTF. Weight styles and a variable OTF are not included. Coverage and spacing are incomplete. ZLUL-1.0 terms, earlier grants and third-party licenses apply as described in the included notices." \
+            build/GridLine-Family.zip build/cdn/GridLine-Webfonts.zip LICENSE THIRD_PARTY_NOTICES.md

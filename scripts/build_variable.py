@@ -62,7 +62,9 @@ def set_style_names(font, width_name, slant):
     if ps == "GridLine-":
         ps += "Regular"
     typographic_subfamily = ("" if width_name == "Regular" else width_name + " ") + subfamily
-    version = font["name"].getDebugName(5) or "Version 0.1.0"
+    version = font["name"].getDebugName(5)
+    if not version:
+        raise ValueError("Source font must contain a version name")
     names = {1: family, 2: subfamily, 3: f"{full} {version}", 4: full, 6: ps,
              16: "GridLine", 17: typographic_subfamily}
     table = font["name"]

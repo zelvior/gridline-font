@@ -86,7 +86,11 @@ class WebFontTests(unittest.TestCase):
         with zipfile.ZipFile(self.site / "GridLine-Webfonts.zip") as archive:
             self.assertEqual(set(archive.namelist()),
                              {"gridline.css", text.name, symbols.name, "GridLine-Variable-text.woff2",
-                              "GridLine-Variable-symbols.woff2", "LICENSE.txt"})
+                              "GridLine-Variable-symbols.woff2", "LICENSE.txt", "THIRD_PARTY_NOTICES.md",
+                              "LICENSES/GPL-3.0-previous.txt"})
+            self.assertEqual(archive.read("LICENSE.txt"), (ROOT / "LICENSE").read_bytes())
+            self.assertEqual(archive.read("LICENSES/GPL-3.0-previous.txt"),
+                             (ROOT / "LICENSES/GPL-3.0-previous.txt").read_bytes())
             self.assertIsNone(archive.testzip())
 
     def test_subsets_preserve_shaping(self):
@@ -98,6 +102,13 @@ class WebFontTests(unittest.TestCase):
         for sample in ("∞⊕", "♥♠♣♦"):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(symbols, sample))
+
+    def test_webfont_license_metadata(self):
+        for face in ("Regular", "Variable"):
+            for group in ("text", "symbols"):
+                with self.subTest(face=face, group=group), TTFont(self.site / f"GridLine-{face}-{group}.woff2") as font:
+                    self.assertEqual(font["name"].getDebugName(13), (ROOT / "LICENSE").read_text(encoding="utf-8").strip())
+                    self.assertEqual(font["name"].getDebugName(0), "Copyright © Zelvior Labs. All rights reserved.")
 
     def test_variable_subset_shaping_at_axis_extremes(self):
         for width in (75, 100, 125):
@@ -118,7 +129,8 @@ class WebFontTests(unittest.TestCase):
         # serve a public commit/tag without relying on GitHub release redirects.
         for name in ("gridline.css", "GridLine-Regular-text.woff2",
                      "GridLine-Regular-symbols.woff2", "GridLine-Variable-text.woff2",
-                     "GridLine-Variable-symbols.woff2", "LICENSE.txt"):
+                     "GridLine-Variable-symbols.woff2", "LICENSE.txt", "THIRD_PARTY_NOTICES.md",
+                     "LICENSES/GPL-3.0-previous.txt"):
             with self.subTest(file=name):
                 self.assertEqual((self.site / name).read_bytes(), (ROOT / "cdn" / name).read_bytes(),
                                  "Run python scripts/sync_cdn.py and commit the results")

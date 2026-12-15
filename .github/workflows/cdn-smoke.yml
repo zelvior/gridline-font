@@ -13,42 +13,32 @@ permissions:
 
 jobs:
   verify:
-    # The GitHub-backed CDN only serves public repositories.
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Verify commit-pinned stylesheet and font files
+      - name: Verify commit-pinned stylesheet, fonts and notices
         shell: bash
         run: |
           set -euo pipefail
-          for base in \
-            "https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${GITHUB_SHA}/cdn" \
-            "https://rawcdn.githack.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/cdn"; do
-            echo "Checking $base"
-            for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 GridLine-Variable-text.woff2 GridLine-Variable-symbols.woff2; do
-              curl --fail --silent --show-error --location --retry 8 --retry-delay 5 --retry-all-errors \
-                --dump-header "$RUNNER_TEMP/$file.headers" --output "$RUNNER_TEMP/$file" "$base/$file"
-              cmp "cdn/$file" "$RUNNER_TEMP/$file"
-              if [[ "$file" == *.woff2 ]]; then
-                grep -qiE '^access-control-allow-origin:[[:space:]]*\*' "$RUNNER_TEMP/$file.headers"
-                grep -qiE '^content-type:[[:space:]]*(font/woff2|application/font-woff2|application/octet-stream)' "$RUNNER_TEMP/$file.headers"
-              fi
-            done
-          done
-          # The site's copyable examples intentionally pin a published commit.
           example_ref="$(sed -n "s/.*const revision = '\([0-9a-f]*\)';/\1/p" site-assets/site.js)"
           [[ "$example_ref" =~ ^[0-9a-f]{40}$ ]]
-          for base in \
-            "https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${example_ref}/cdn" \
-            "https://rawcdn.githack.com/${GITHUB_REPOSITORY}/${example_ref}/cdn"; do
-            for file in gridline.css GridLine-Regular-text.woff2 GridLine-Variable-text.woff2; do
-              curl --fail --silent --show-error --location --retry 8 --retry-delay 5 --retry-all-errors \
-                --dump-header "$RUNNER_TEMP/example.headers" --output "$RUNNER_TEMP/example.file" "$base/$file"
-              if [[ "$file" == *.woff2 ]]; then
-                grep -qiE '^access-control-allow-origin:[[:space:]]*\*' "$RUNNER_TEMP/example.headers"
-                grep -qiE '^content-type:[[:space:]]*(font/woff2|application/font-woff2|application/octet-stream)' "$RUNNER_TEMP/example.headers"
-                [[ "$(head -c 4 "$RUNNER_TEMP/example.file")" == wOF2 ]]
-              fi
+          # The website example must serve the current tracked files, including
+          # the correct license. Refresh its pinned commit after asset changes.
+          for revision in "$GITHUB_SHA" "$example_ref"; do
+            for base in \
+              "https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${revision}/cdn" \
+              "https://rawcdn.githack.com/${GITHUB_REPOSITORY}/${revision}/cdn"; do
+              echo "Checking $base"
+              for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 GridLine-Variable-text.woff2 GridLine-Variable-symbols.woff2 LICENSE.txt THIRD_PARTY_NOTICES.md LICENSES/GPL-3.0-previous.txt; do
+                output="$RUNNER_TEMP/${file//\//_}"
+                curl --fail --silent --show-error --location --retry 8 --retry-delay 5 --retry-all-errors \
+                  --dump-header "$output.headers" --output "$output" "$base/$file"
+                cmp "cdn/$file" "$output"
+                if [[ "$file" == *.woff2 ]]; then
+                  grep -qiE '^access-control-allow-origin:[[:space:]]*\*' "$output.headers"
+                  grep -qiE '^content-type:[[:space:]]*(font/woff2|application/font-woff2|application/octet-stream)' "$output.headers"
+                fi
+              done
             done
           done

@@ -12,7 +12,9 @@ def package(directory, output):
     files = [(directory / f"GridLine-{style}.{ext}", f".{ext}/GridLine-{style}.{ext}")
              for ext in ("ttf", "otf") for style in STYLES]
     files += [(directory / "GridLine-Variable.ttf", ".ttf/GridLine-Variable.ttf"),
-              (ROOT / "LICENSE", "LICENSE.txt")]
+              (ROOT / "LICENSE", "LICENSE.txt"),
+              (ROOT / "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
+              (ROOT / "LICENSES/GPL-3.0-previous.txt", "LICENSES/GPL-3.0-previous.txt")]
     missing = [str(path) for path, _ in files if not path.is_file()]
     if missing:
         raise FileNotFoundError("Missing family assets: " + ", ".join(missing))

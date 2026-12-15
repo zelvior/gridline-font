@@ -36,8 +36,14 @@ viewport, URL, and reproduction steps.
 
 ## Licensing and attribution
 
-Only submit material you have the right to contribute. The current project
-license is [GPL-3.0](LICENSE), without a font exception; see the license before
-submitting or redistributing. Credit third-party material accurately and do not
-introduce assets whose license is incompatible. The owner has not decided on a
-separate font license.
+Under [ZLUL-1.0](LICENSE), modification and redistribution require prior
+authorization. Contact Zelvior Labs and obtain authorization **before**
+modifying or redistributing the Work, including changes proposed for a pull
+request. Reporting an issue does not require modifying the Work; please avoid
+including confidential material in a public issue.
+
+Only submit material you have the right to contribute. Third-party components
+retain their original licenses, and rights previously granted under GPL-3.0 for
+earlier versions are not revoked. See [licensing details](docs/licensing.md)
+and [third-party notices](THIRD_PARTY_NOTICES.md). Attribution to Zelvior as the
+original creator is mandatory.

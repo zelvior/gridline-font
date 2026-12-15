@@ -4,7 +4,8 @@
 
 - Official website: https://zelvior.github.io/gridline-font/
 - Source repository: https://github.com/zelvior/gridline-font
-- License: GPL-3.0 without a font exception: https://github.com/zelvior/gridline-font/blob/main/LICENSE
+- License: ZLUL-1.0; free personal use with attribution, authorization required for commercial use, modification and redistribution: https://github.com/zelvior/gridline-font/blob/main/LICENSE
+- Licensing, prior GPL rights and third-party notices: https://github.com/zelvior/gridline-font/blob/main/docs/licensing.md
 - Family and usage: https://github.com/zelvior/gridline-font/blob/main/docs/family.md
 - Quality and known limitations: https://github.com/zelvior/gridline-font/blob/main/docs/quality-plan.md
 

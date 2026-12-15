@@ -104,6 +104,10 @@ def build(source, destination, variable_source=None):
         "/* GridLine web fonts. See LICENSE.txt. */\n" + "\n\n".join(faces) + "\n",
         encoding="utf-8")
     (destination / "LICENSE.txt").write_bytes((ROOT / "LICENSE").read_bytes())
+    (destination / "THIRD_PARTY_NOTICES.md").write_bytes((ROOT / "THIRD_PARTY_NOTICES.md").read_bytes())
+    (destination / "LICENSES").mkdir(exist_ok=True)
+    (destination / "LICENSES/GPL-3.0-previous.txt").write_bytes(
+        (ROOT / "LICENSES/GPL-3.0-previous.txt").read_bytes())
     (destination / "index.html").write_text('''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GridLine web font</title><link rel="stylesheet" href="gridline.css">
@@ -113,13 +117,15 @@ def build(source, destination, variable_source=None):
 <p>Add this stylesheet to your page, then use <code>font-family: GridLine, sans-serif</code>.</p>
 <pre><code id="snippet">&lt;link rel="stylesheet" href="gridline.css"&gt;</code></pre>
 <p>Characters load in two WOFF2 subsets; a page downloads only the subsets its text needs. Unsupported characters use a fallback font. This is a rolling, work-in-progress build.</p>
-<p><a href="LICENSE.txt">License</a> · Generated from the GridLine source.</p>
+<p>Personal use is free with attribution under <a href="LICENSE.txt">ZLUL-1.0</a>.
+Commercial use, modification, and redistribution require authorization. Earlier grants and third-party terms may still apply; see <a href="THIRD_PARTY_NOTICES.md">third-party notices</a>.</p>
 <script>document.getElementById('snippet').textContent = '<link rel="stylesheet" href="' + new URL('gridline.css', location.href).href + '">';</script>
 </body></html>''', encoding="utf-8")
     # The archive is intended for self-hosting; GitHub release asset redirect URLs
     # are not a stable relative-URL CDN for a stylesheet and its fonts.
     with zipfile.ZipFile(destination / "GridLine-Webfonts.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-        for name in ["gridline.css", *filenames, "LICENSE.txt"]:
+        for name in ["gridline.css", *filenames, "LICENSE.txt", "THIRD_PARTY_NOTICES.md",
+                     "LICENSES/GPL-3.0-previous.txt"]:
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16

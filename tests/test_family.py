@@ -85,7 +85,11 @@ class FamilyTests(unittest.TestCase):
         with zipfile.ZipFile(self.out / "family.zip") as z:
             self.assertIsNone(z.testzip())
             expected = {f".{ext}/GridLine-{style}.{ext}" for ext in ("ttf", "otf") for style in STYLES}
-            self.assertEqual(set(z.namelist()), expected | {".ttf/GridLine-Variable.ttf", "LICENSE.txt"})
+            self.assertEqual(set(z.namelist()), expected | {".ttf/GridLine-Variable.ttf", "LICENSE.txt", "THIRD_PARTY_NOTICES.md",
+                                                        "LICENSES/GPL-3.0-previous.txt"})
+            self.assertEqual(z.read("LICENSE.txt"), (ROOT / "LICENSE").read_bytes())
+            self.assertEqual(z.read("LICENSES/GPL-3.0-previous.txt"),
+                             (ROOT / "LICENSES/GPL-3.0-previous.txt").read_bytes())
         self.assertEqual((self.out / "family.zip").read_bytes(),
                          (ROOT / "downloads/GridLine-Family.zip").read_bytes(),
                          "Run python scripts/sync_cdn.py to refresh the website download")
@@ -94,6 +98,10 @@ class FamilyTests(unittest.TestCase):
         for style in STYLES:
             for ext in ("ttf", "otf"):
                 with self.subTest(style=style, ext=ext), TTFont(self.out / f"GridLine-{style}.{ext}") as font:
+                    self.assertEqual(font['name'].getDebugName(0), 'Copyright © Zelvior Labs. All rights reserved.')
+                    self.assertEqual(font['name'].getDebugName(13),
+                                     (ROOT / 'LICENSE').read_text(encoding='utf-8').strip())
+                    self.assertEqual(font['name'].getDebugName(14), 'https://github.com/zelvior/gridline-font/blob/main/LICENSE')
                     self.assertEqual(font['OS/2'].version, 4)
                     self.assertTrue(font['OS/2'].fsSelection & (1 << 7))
                     italic = style.endswith("Italic")
@@ -118,6 +126,7 @@ class FamilyTests(unittest.TestCase):
                         self.assertEqual(font['prep'].program.getBytecode(), bytes.fromhex('b8 01 ff 85 b0 04 8d'))
         variable = TTFont(self.out / 'GridLine-Variable.ttf')
         self.assertEqual(variable['name'].getDebugName(1), 'GridLine Variable')
+        self.assertEqual(variable['name'].getDebugName(13), (ROOT / 'LICENSE').read_text(encoding='utf-8').strip())
         self.assertEqual([a.AxisTag for a in variable['STAT'].table.DesignAxisRecord.Axis], ['wdth', 'slnt'])
         self.assertIn('MVAR', variable)
         inst = instantiateVariableFont(variable, {'wdth': 100, 'slnt': -12}, inplace=False)

@@ -24,7 +24,7 @@ REQUIRED = set(string.ascii_letters + string.digits + string.punctuation + " ") 
     "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸŠŽ"
     "àáâãäåæçèéêëìíîïñòóôõöøœùúûüýÿšžß"
     "×÷±≠≈≤≥°€£¥¢←→↑↓↔∞∑√Δπµ…–—“”«»†‡§¶∫Π∂Ωμ∓∝∅∇⊕⊗⊙◇↕©®™•"
-    "♥♦◆♠♣‰′″·‖△⌜⌝⌞⌟⌈⌉⌊⌋↖↗↘↙≡≃⋅∘β"
+    "♥♦◆♠♣‰′″·‖△⌜⌝⌞⌟⌈⌉⌊⌋↖↗↘↙≡≃⋅∘βΒ"
     "\u0300\u0301\u0302\u0303\u0304\u0308\u030a\u030c\u0327"
 )
 
@@ -52,7 +52,7 @@ class BuildTests(unittest.TestCase):
             with self.subTest(ext=ext), TTFont(self.output / f"GridLine-Regular.{ext}") as font:
                 self.assertEqual(set(map(chr, font.getBestCmap())), EXPECTED)
                 self.assertEqual(font["name"].getDebugName(1), "GridLine")
-                self.assertEqual(font["name"].getDebugName(5), "Version 1.2.3")
+                self.assertEqual(font["name"].getDebugName(5), "Version 1.0203; release 1.2.3")
                 self.assertEqual(font["head"].unitsPerEm, 1000)
                 self.assertAlmostEqual(font["head"].fontRevision, 1.0203, delta=0.00001)
                 self.assertEqual("glyf" in font, ext == "ttf")
@@ -98,6 +98,7 @@ class BuildTests(unittest.TestCase):
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
         for char in r".,:;…!?¡¿·•*#/\-_—()[]{}<>«»“”’„`^%‰$¢€£¥+×÷=≠":
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
+        self.assertEqual(SOURCE_DATA["glyphs"]["Β"], SOURCE_DATA["glyphs"]["B"])
         self.assertEqual(SOURCE_DATA["glyphs"]["µ"]["contours"],
                          SOURCE_DATA["glyphs"]["μ"]["contours"])
         self.assertEqual(SOURCE_DATA["glyphs"]["µ"]["advance"],
@@ -148,6 +149,7 @@ class BuildTests(unittest.TestCase):
                 if _ == 0:
                     first = content
             self.assertEqual(first, content)
+            self.assertEqual(first, (ROOT / "sources/glyphs.json").read_bytes())
 
     def test_export_quality_and_format_parity(self):
         from fontTools.pens.areaPen import AreaPen
@@ -289,7 +291,9 @@ class BuildTests(unittest.TestCase):
                                stdout=subprocess.DEVNULL)
                 for ext in ("ttf", "otf"):
                     with TTFont(Path(output) / f"GridLine-Regular.{ext}") as font:
-                        self.assertEqual(font["name"].getDebugName(5), f"Version {version}")
+                        major, minor, patch = map(int, version.split("."))
+                        self.assertEqual(font["name"].getDebugName(5),
+                                         f"Version {major}.{minor:02d}{patch:02d}; release {version}")
                         if ext == "ttf":
                             revisions.append(font["head"].fontRevision)
                         else:

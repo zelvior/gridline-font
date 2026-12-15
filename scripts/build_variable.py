@@ -18,6 +18,8 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib import build as build_variable
 
+from build_font import add_static_stat
+
 ROOT = Path(__file__).resolve().parents[1]
 WIDTHS = ((75, "Condensed", 3), (100, "Regular", 5), (125, "Expanded", 7))
 SLANTS = ((0, ""), (-12, "Italic"))
@@ -66,16 +68,21 @@ def set_style_names(font, width_name, slant):
     table = font["name"]
     for name_id, value in names.items():
         table.setName(value, name_id, 3, 1, 0x409)
-        table.setName(value, name_id, 1, 0, 0)
     font["post"].italicAngle = slant
     font["OS/2"].fsSelection &= ~((1 << 0) | (1 << 5) | (1 << 6))
     font["OS/2"].fsSelection |= (1 << 0) if italic else (1 << 6)
     font["head"].macStyle = (font["head"].macStyle & ~3) | (2 if italic else 0)
+    add_static_stat(font, {"Condensed": 75, "Regular": 100, "Expanded": 125}[width_name], italic)
+    font["name"].names = [n for n in font["name"].names if n.platformID != 1]
     return ps, full, family, subfamily
 
 
 def make_master(source, width, slant, destination):
     font = TTFont(source, recalcTimestamp=False)
+    # varLib must generate a variable STAT from the designspace, not reuse
+    # the default static face's incompatible STAT.
+    if "STAT" in font:
+        del font["STAT"]
     scale = width / 100
     shear = math.tan(math.radians(-slant))
     for name in font.getGlyphOrder():
@@ -91,6 +98,10 @@ def make_master(source, width, slant, destination):
     transform_gpos(font, scale, shear)
     font["OS/2"].usWidthClass = dict((value, cls) for value, _, cls in WIDTHS)[width]
     font["post"].italicAngle = slant
+    # Keep a constant rise for compatible MVAR interpolation.
+    font["hhea"].caretSlopeRise = font["head"].unitsPerEm
+    font["hhea"].caretSlopeRun = otRound(shear * font["head"].unitsPerEm)
+    font["OS/2"].recalcAvgCharWidth(font)
     font.save(destination)
 
 
@@ -111,9 +122,10 @@ def to_otf(source, destination, width_name, slant):
     font.setupCFF(ps, {"FullName": full, "FamilyName": family, "Weight": "Regular",
                        "version": source_font["name"].getDebugName(5).removeprefix("Version ")},
                   charstrings, {})
-    for tag in ("head", "hhea", "hmtx", "OS/2", "name", "GDEF", "GSUB", "GPOS"):
+    for tag in ("head", "hhea", "hmtx", "OS/2", "name", "GDEF", "GSUB", "GPOS", "STAT"):
         font.font[tag] = deepcopy(source_font[tag])
-    font.setupPost(italicAngle=slant)
+    font.setupPost(italicAngle=slant, underlinePosition=source_font["post"].underlinePosition,
+                   underlineThickness=source_font["post"].underlineThickness)
     font.setupMaxp()
     font.save(destination)
 
@@ -150,14 +162,18 @@ def build(source, output):
         for width, width_name, _ in WIDTHS:
             for slant, suffix in SLANTS:
                 instance = InstanceDescriptor()
-                instance.familyName = "GridLine"
+                instance.familyName = "GridLine Variable"
                 instance.styleName = ("" if width_name == "Regular" else width_name + " ") + (suffix or "Regular")
                 instance.name = instance.styleName
                 instance.location = {"Width": width, "Slant": slant}
                 doc.addInstance(instance)
         variable, _, _ = build_variable(doc)
-        variable["name"].setName("GridLine-Variable", 6, 3, 1, 0x409)
-        variable["name"].setName("GridLine-Variable", 6, 1, 0, 0)
+        # Avoid installation collisions with the regular static family.
+        names = {1: "GridLine Variable", 3: f"GridLine Variable {variable['name'].getDebugName(5)}",
+                 4: "GridLine Variable", 6: "GridLine-Variable", 16: "GridLine Variable"}
+        for name_id, value in names.items():
+            variable["name"].setName(value, name_id, 3, 1, 0x409)
+        variable["name"].names = [n for n in variable["name"].names if n.platformID != 1]
         variable.save(output / "GridLine-Variable.ttf")
     print(f"Built width/slant variable font and five additional static pairs in {output}")
 

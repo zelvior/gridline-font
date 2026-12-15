@@ -17,6 +17,9 @@ from fontTools.pens.roundingPen import RoundingPen
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.transformPen import TransformPen
+from fontTools.otlLib.builder import buildStatTable
+from fontTools.ttLib import newTable
+from fontTools.ttLib.tables.ttProgram import Program
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "sources" / "glyphs.json"
@@ -200,6 +203,19 @@ def add_layout_features(font, glyph_names, paths, advances, smallcaps):
     addOpenTypeFeaturesFromString(font.font, "\n".join(lines))
 
 
+def add_static_stat(font, width=100, italic=False):
+    """Describe static width/weight/style, including RIBBI style linking."""
+    width_names = {75: "Condensed", 100: "Normal", 125: "Expanded"}
+    ital_value = ({"value": 1, "name": "Italic"} if italic else
+                  {"value": 0, "name": "Roman", "flags": 2, "linkedValue": 1})
+    buildStatTable(font, [
+        {"tag": "wght", "name": "Weight", "values": [{"value": 400, "name": "Regular", "flags": 2}]},
+        {"tag": "wdth", "name": "Width", "values": [{"value": width, "name": width_names[width],
+                                                         "flags": 2 if width == 100 else 0}]},
+        {"tag": "ital", "name": "Italic", "values": [ital_value]},
+    ])
+
+
 def build(data, output, version, is_ttf):
     chars = data["glyphs"]
     glyph_names = {c: UV2AGL.get(ord(c), f"uni{ord(c):04X}") for c in chars}
@@ -269,22 +285,36 @@ def build(data, output, version, is_ttf):
         }, glyphs, {})
     font.setupHorizontalMetrics(metrics)
     font.setupHorizontalHeader(ascent=1400, descent=-400)
+    major, minor, patch = map(int, version.split("."))
+    # Name ID 5 starts with the same numeric revision as head.fontRevision;
+    # preserve the semantic release version after the permitted semicolon.
+    version_name = f"Version {major}.{minor:02d}{patch:02d}; release {version}"
     font.setupNameTable({
         "familyName": "GridLine", "styleName": "Regular",
         "uniqueFontIdentifier": f"GridLine Regular {version}",
         "fullName": "GridLine Regular", "psName": "GridLine-Regular",
-        "version": f"Version {version}",
+        "version": version_name,
     })
-    font.setupOS2(sTypoAscender=1200, sTypoDescender=-300, sTypoLineGap=0,
-                  usWinAscent=1400, usWinDescent=650, sxHeight=493, sCapHeight=620)
-    font.setupPost()
+    font.setupOS2(version=4, sTypoAscender=1400, sTypoDescender=-400, sTypoLineGap=0,
+                  usWinAscent=1400, usWinDescent=500, sxHeight=493, sCapHeight=620,
+                  fsSelection=(1 << 6) | (1 << 7), yStrikeoutSize=50, yStrikeoutPosition=300)
+    font.setupPost(underlinePosition=-120, underlineThickness=50)
     # FontTools honors SOURCE_DATE_EPOCH for reproducible created/modified timestamps.
     font.setupMaxp()
     # Fixed 16.16 can encode two decimal digits for each of minor and patch.
     # This preserves semantic-version ordering in the OpenType head table.
-    major, minor, patch = map(int, version.split("."))
     font.font["head"].fontRevision = major + minor / 100 + patch / 10000
     add_layout_features(font, glyph_names, paths, advances, smallcaps)
+    add_static_stat(font.font)
+    # Use Unicode/Windows name records; legacy Mac encoding records are not
+    # needed by modern systems and cannot represent all Unicode family names.
+    font.font["name"].names = [n for n in font.font["name"].names if n.platformID != 1]
+    if is_ttf:
+        # Enable smart dropout control without pretending to add full hinting.
+        prep = newTable("prep")
+        prep.program = Program()
+        prep.program.fromAssembly(["PUSHW[ ]", "511", "SCANCTRL[ ]", "PUSHB[ ]", "4", "SCANTYPE[ ]"])
+        font.font["prep"] = prep
     font.save(output)
 
 

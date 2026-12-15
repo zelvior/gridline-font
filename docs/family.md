@@ -77,3 +77,11 @@ requires variable-font support. It does not create unsupported weight styles.
 The variable subset is larger than regular; choose regular if its single style
 is enough. CDN verification checks pinned bytes, MIME and CORS after pushes;
 it does not prove layout quality in every browser.
+
+## Manual proof
+
+After building, serve the repository locally (see the README) and open
+`docs/family-proof.html`. It lets reviewers edit the sample, inspect each static
+face and variable width/slant, toggle small caps and decorations, and print a
+proof. Verify font loading and inspect at different sizes and in target apps;
+the proof is a review aid, not an automated quality certification.

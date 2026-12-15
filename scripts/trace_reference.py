@@ -179,6 +179,9 @@ def main():
     refinements = json.loads(REFINEMENTS.read_text(encoding="utf-8"))
     for char, refinement in refinements.items():
         glyphs[char] = {**glyphs[char], **refinement}
+    # Greek capital beta is conventionally identical to Latin B.
+    # Derive it after refinements so updates to B remain synchronized.
+    glyphs["Β"] = dict(glyphs["B"])
     with SOURCE.open("w", encoding="utf-8") as file:
         file.write('{\n  "unitsPerEm": %d,\n  "strokeWidth": %d,\n  "advanceWidth": %d,\n  "glyphs": {\n' %
                    (data["unitsPerEm"], data["strokeWidth"], data["advanceWidth"]))

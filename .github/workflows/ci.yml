@@ -17,12 +17,13 @@ jobs:
         with:
           python-version: '3.11'
           cache: pip
-      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install -r requirements-qa.txt
       - run: python -m unittest discover -s tests -v
       - run: python scripts/build_font.py
       - run: python scripts/build_variable.py
       - run: python scripts/package_family.py
       - run: python scripts/build_webfonts.py --variable build/GridLine-Variable.ttf
+      - run: python scripts/check_fontbakery.py
       - uses: actions/upload-artifact@v4
         with:
           name: GridLine-development-fonts
@@ -33,3 +34,9 @@ jobs:
           name: GridLine-webfonts
           path: build/cdn/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: GridLine-quality-reports
+          path: build/quality/*.json
+          if-no-files-found: warn

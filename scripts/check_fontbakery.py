@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Run offline FontBakery checks, allowing only documented known findings.
+
+The full JSON reports remain available in build/quality. A successful process
+means there were no *unexpected* results; it does not mean production readiness.
+"""
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+STYLES = ("Regular", "Italic", "Condensed", "CondensedItalic", "Expanded", "ExpandedItalic")
+KNOWN_FAILURES = {("opentype.code_pages", "no-code-pages")}
+KNOWN_UNIVERSAL_WARNINGS = {
+    ("caps_vertically_centered", "vertical-metrics-not-centered"),
+    ("contour_count", "contour-count"),
+    ("math_signs_width", "width-outliers"),
+}
+
+
+def main():
+    directory = ROOT / "build/quality"
+    directory.mkdir(parents=True, exist_ok=True)
+    groups = [
+        ("opentype-ttf", "opentype", [ROOT / f"build/GridLine-{s}.ttf" for s in STYLES]),
+        ("opentype-otf", "opentype", [ROOT / f"build/GridLine-{s}.otf" for s in STYLES]),
+        ("opentype-variable", "opentype", [ROOT / "build/GridLine-Variable.ttf"]),
+        ("universal-regular", "universal", [ROOT / "build/GridLine-Regular.ttf"]),
+    ]
+    unexpected = []
+    for name, profile, files in groups:
+        if any(not path.is_file() for path in files):
+            raise FileNotFoundError(f"Missing fonts for {name}; build the family first")
+        report = directory / f"{name}.json"
+        # Remove old report to avoid mistaking a failed invocation for success.
+        report.unlink(missing_ok=True)
+        cmd = ["fontbakery", f"check-{profile}", "--skip-network", "--no-progress", "--no-colors",
+               "--json", str(report), "--loglevel", "FAIL", *map(str, files)]
+        result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if result.returncode not in (0, 1) or not report.is_file():
+            raise RuntimeError(f"FontBakery invocation failed ({result.returncode}):\n{result.stdout}")
+        data = json.loads(report.read_text(encoding="utf-8"))
+        counts = data.get("result", {})
+        if counts.get("(not finished)", 0):
+            raise RuntimeError(f"FontBakery did not finish {name}: {counts}")
+        print(f"{name}: {counts}")
+        for section in data["sections"]:
+            for check in section["checks"]:
+                for log in check["logs"]:
+                    status = log["status"]
+                    if status not in ("WARN", "FAIL", "ERROR", "FATAL"):
+                        continue
+                    message = log["message"]
+                    code = message.get("code") if isinstance(message, dict) else None
+                    finding = (check["module"], code)
+                    known = ((status == "FAIL" and finding in KNOWN_FAILURES) or
+                             (profile == "universal" and status == "WARN" and
+                              finding in KNOWN_UNIVERSAL_WARNINGS))
+                    if not known:
+                        unexpected.append((name, status, check.get("filename"), finding, message))
+    if unexpected:
+        for finding in unexpected:
+            print(f"Unexpected: {finding}", file=sys.stderr)
+        return 1
+    print("No unexpected FontBakery findings. Known failures and warnings remain; see JSON reports and docs/quality-plan.md.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

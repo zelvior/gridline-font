@@ -13,7 +13,7 @@ match. In particular, its plain A and accented A have different crossbars.
 - Shaping tests exercise selected kerning pairs, composed and decomposed
   accents, and stacked marks. Web subsets are checked for exact coverage,
   matching shaping, and repeatable WOFF2 output.
-- The `A`, `B`, `C`, `O`, and `0` outlines have initial manual geometric
+- The `A`, `B`, `C`, `O`, `0`, and the ring of `Å` outlines have initial manual geometric
   refinements recorded in `sources/refinements.json`. They are reapplied after
   retracing; all other traces still need individual review.
 
@@ -46,3 +46,43 @@ match. In particular, its plain A and accented A have different crossbars.
 - Test `smcp`/`c2sc`, variable axes, and static installation in target desktop
   apps and browsers; add a variable CFF2 OTF only when properly supported and
   tested. Automation verifies selected shaping, not comprehensive rendering.
+
+## Automated audit and known findings
+
+To reproduce the pinned FontBakery 1.1.0 audit offline after building all files:
+
+```sh
+python -m pip install -r requirements-qa.txt
+python scripts/check_fontbakery.py
+```
+
+CI runs this regression guard and uploads four complete JSON reports. It checks
+the OpenType profile for static TTFs, static OTFs and the variable TTF as
+separate groups, plus the universal profile for Regular TTF. It fails on any
+unexpected warning, failure, fatal error, unfinished run or tool error. **The
+following known findings are explicitly allowed**, so a green CI run is not a
+full FontBakery pass or a production-readiness certification:
+
+- `opentype/code_pages` fails for all fonts. No legacy Windows code-page range
+  is advertised because coverage is incomplete; setting a bit just to satisfy
+  the check would claim coverage the font does not have. This can cause legacy
+  applications to fall back to another font. Complete and verify coverage
+  before choosing the correct bits.
+- The Regular universal profile warns that capitals are not vertically centered,
+  some outlines have unusual contour counts, and math-sign widths differ.
+  These may reflect the reference, but each requires visual review.
+
+FontBakery does not determine aesthetic quality. The family still needs the
+missing weight masters, optical and spacing corrections, complete coverage,
+hinting/small-size review, browser and desktop tests, and a licensing decision.
+The new TrueType prep table enables smart dropout control; it is **not** full
+hinting. Validation records are development artifacts, not proof of release
+quality. The release workflow creates prereleases until the project is ready
+for an explicitly approved stable release.
+
+For weight development, a preliminary geometric offset experiment was rejected:
+even modest erosion closed the `a` and `q` counters in the current traced
+outlines, and larger expansion merged details in several symbols. Static files
+or a variable `wght` axis produced from those unreviewed offsets would not be
+trustworthy. Actual compatible weight masters and their intermediate instances
+must be designed, proofed and corrected before publishing those styles.

@@ -1,4 +1,5 @@
 import io
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -7,6 +8,8 @@ import unittest
 import zipfile
 
 from fontTools.ttLib import TTFont
+from fontTools.pens.areaPen import AreaPen
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.varLib.instancer import instantiateVariableFont
 import uharfbuzz as hb
 
@@ -55,6 +58,8 @@ class FamilyTests(unittest.TestCase):
                                  ["A.sc", "B.sc", "C.sc", "Eacute.sc"])
                 self.assertEqual([x[0] for x in shape(path, "ABC", {"c2sc": True})],
                                  ["A.sc", "B.sc", "C.sc"])
+                self.assertEqual([x[0] for x in shape(path, "βΒ", {"smcp": True, "c2sc": True})],
+                                 ["Beta.sc", "Beta.sc"])
                 mark = shape(path, "x\u0304", {"smcp": True})
                 self.assertEqual(mark[0][0], "X.sc")
                 self.assertNotEqual(mark[1][2:], (0, 0))
@@ -65,12 +70,55 @@ class FamilyTests(unittest.TestCase):
             self.assertEqual(ttf.getBestCmap(), otf.getBestCmap())
             self.assertEqual(ttf['hmtx'].metrics, otf['hmtx'].metrics)
             self.assertIn('CFF ', otf)
+            glyph_sets = [ttf.getGlyphSet(), otf.getGlyphSet()]
+            for name in ttf.getGlyphOrder():
+                geometry = []
+                for glyphs in glyph_sets:
+                    bounds, area = BoundsPen(glyphs), AreaPen(glyphs)
+                    glyphs[name].draw(bounds)
+                    glyphs[name].draw(area)
+                    geometry.append((bounds.bounds, abs(area.value)))
+                self.assertEqual(geometry[0][0], geometry[1][0], name)
+                self.assertAlmostEqual(geometry[0][1], geometry[1][1], delta=1, msg=name)
             self.assertEqual(shape(self.out / f"GridLine-{style}.ttf", "AVx\u0304"),
                              shape(self.out / f"GridLine-{style}.otf", "AVx\u0304"))
         with zipfile.ZipFile(self.out / "family.zip") as z:
             self.assertIsNone(z.testzip())
             expected = {f".{ext}/GridLine-{style}.{ext}" for ext in ("ttf", "otf") for style in STYLES}
             self.assertEqual(set(z.namelist()), expected | {".ttf/GridLine-Variable.ttf", "LICENSE.txt"})
+
+    def test_family_metadata_and_decorations(self):
+        for style in STYLES:
+            for ext in ("ttf", "otf"):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f"GridLine-{style}.{ext}") as font:
+                    self.assertEqual(font['OS/2'].version, 4)
+                    self.assertTrue(font['OS/2'].fsSelection & (1 << 7))
+                    italic = style.endswith("Italic")
+                    self.assertEqual(bool(font['OS/2'].fsSelection & 1), italic)
+                    self.assertEqual(bool(font['head'].macStyle & 2), italic)
+                    self.assertEqual(font['post'].underlinePosition, -120)
+                    self.assertEqual(font['post'].underlineThickness, 50)
+                    self.assertEqual(font['OS/2'].yStrikeoutPosition, 300)
+                    self.assertEqual(font['OS/2'].yStrikeoutSize, 50)
+                    self.assertEqual(font['hhea'].ascent, font['OS/2'].sTypoAscender)
+                    self.assertEqual(font['hhea'].descent, font['OS/2'].sTypoDescender)
+                    self.assertEqual(font['hhea'].lineGap, font['OS/2'].sTypoLineGap)
+                    self.assertAlmostEqual(math.degrees(math.atan2(-font['hhea'].caretSlopeRun,
+                                                                    font['hhea'].caretSlopeRise)),
+                                           font['post'].italicAngle, delta=0.1)
+                    advances = [advance for advance, _ in font['hmtx'].metrics.values() if advance]
+                    self.assertEqual(font['OS/2'].xAvgCharWidth, round(sum(advances) / len(advances)))
+                    self.assertTrue(all(n.platformID != 1 for n in font['name'].names))
+                    stat_tags = [a.AxisTag for a in font['STAT'].table.DesignAxisRecord.Axis]
+                    self.assertEqual(stat_tags, ['wght', 'wdth', 'ital'])
+                    if ext == "ttf":
+                        self.assertEqual(font['prep'].program.getBytecode(), bytes.fromhex('b8 01 ff 85 b0 04 8d'))
+        variable = TTFont(self.out / 'GridLine-Variable.ttf')
+        self.assertEqual(variable['name'].getDebugName(1), 'GridLine Variable')
+        self.assertEqual([a.AxisTag for a in variable['STAT'].table.DesignAxisRecord.Axis], ['wdth', 'slnt'])
+        self.assertIn('MVAR', variable)
+        inst = instantiateVariableFont(variable, {'wdth': 100, 'slnt': -12}, inplace=False)
+        self.assertEqual((inst['hhea'].caretSlopeRise, inst['hhea'].caretSlopeRun), (1000, 213))
 
     def test_variable_axes_and_static_match(self):
         var = TTFont(self.out / "GridLine-Variable.ttf")
@@ -86,11 +134,17 @@ class FamilyTests(unittest.TestCase):
                 variable_shape = shape(self.out / 'GridLine-Variable.ttf', text, features,
                                        {'wdth': width, 'slnt': slant})
                 self.assertEqual(static_shape, variable_shape)
-            for name in ('A', 'x', 'A.sc', 'acutecomb'):
-                for actual, expected in zip(instance['glyf'][name].coordinates, static['glyf'][name].coordinates):
-                    self.assertAlmostEqual(actual[0], expected[0], delta=1)
-                    self.assertAlmostEqual(actual[1], expected[1], delta=1)
-                self.assertEqual(instance['hmtx'][name], static['hmtx'][name])
+            for name in instance.getGlyphOrder():
+                left, right = instance['glyf'][name], static['glyf'][name]
+                self.assertEqual(left.numberOfContours, right.numberOfContours, name)
+                if left.numberOfContours > 0:
+                    self.assertEqual(len(left.coordinates), len(right.coordinates), name)
+                    self.assertEqual(left.endPtsOfContours, right.endPtsOfContours, name)
+                    for actual, expected in zip(left.coordinates, right.coordinates):
+                        self.assertAlmostEqual(actual[0], expected[0], delta=1, msg=name)
+                        self.assertAlmostEqual(actual[1], expected[1], delta=1, msg=name)
+                for actual, expected in zip(instance['hmtx'][name], static['hmtx'][name]):
+                    self.assertAlmostEqual(actual, expected, delta=1, msg=name)
         self.assertNotEqual(list(instantiateVariableFont(var, {'slnt': -12}, inplace=False)['glyf']['A'].coordinates),
                             list(var['glyf']['A'].coordinates))
 

@@ -97,8 +97,9 @@ The build defaults to the committed `VERSION` file and deterministic timestamps;
 set `SOURCE_DATE_EPOCH` to use a different reproducible timestamp. Version strings
 must be numeric `major.minor.patch`, without a `v` prefix. Major is limited to
 32767 and minor and patch to 99. To preserve version ordering in OpenType's
-fixed-point `head.fontRevision`, `1.2.3` is encoded as approximately `1.0203`;
-the name table and release retain the full semantic version. For building
+fixed-point `head.fontRevision`, `1.2.3` is encoded as approximately `1.0203`. Name ID 5 starts with
+the matching numeric revision (`Version 1.0203; release 1.2.3`) and retains
+the semantic release version after the semicolon. For building
 without running tests, `requirements.txt` contains only the build dependencies.
 
 The trace can be regenerated with `python scripts/trace_reference.py` after
@@ -113,7 +114,9 @@ After building, run `python -m http.server 8000` from the repository root and
 open `http://localhost:8000/docs/preview.html`. The page shows the built font,
 a text input, and the mapped characters. When running a remote development
 environment, use its forwarded port URL instead of localhost. Stop the server with
-Ctrl+C when finished.
+Ctrl+C when finished. Open `docs/family-proof.html` from the same server for
+an editable, printable proof of each built style, variable axes, small caps,
+and decorations. Review it manually; it does not certify visual quality.
 
 ## Web fonts and CDN
 
@@ -160,14 +163,16 @@ relative stylesheet URLs.
 ## GitHub Actions and releases
 
 The build workflow runs on pushes and pull requests, tests both formats, and
-uploads development fonts and web subsets as workflow artifacts. It does **not**
+uploads development fonts, web subsets, and FontBakery JSON quality reports as
+workflow artifacts. Some documented findings are allowed as a regression baseline;
+a passing workflow does not mean the font is production-ready. It does **not**
 create a tag or publish a release.
 
 To publish, update and commit `VERSION` and the synchronized CDN assets, then
 run **Release font** from the Actions tab on the desired branch or commit and
 enter the exact version in `VERSION` (for example, `0.1.0`). It tests and builds
 the font, verifies the CDN assets, then creates tag `v0.1.0` at the selected
-commit and a GitHub Release with the
+commit and a GitHub **prerelease** with the
 family ZIP, webfont ZIP, and license attached. The family ZIP contains only
 the currently implemented styles listed above. It refuses to reuse an
 existing tag. The workflow needs `contents: write` and the repository's Actions

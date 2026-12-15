@@ -1,11 +1,22 @@
 # GridLine
 
-GridLine is a work-in-progress geometric, tech-inspired display font based on the
+GridLine is a work-in-progress geometric, tech-inspired display font designed
+and built solely by **Zelvior in Pakistan**, based on the
 [provided specimen](docs/specimen-reference.png). The uppercase and lowercase
 letters, numbers, the displayed diacritics, and many punctuation and technical
 symbols have been traced from the raster reference; other glyphs are editable
 interpretations. The image is low-resolution, so the outlines and spacing still
 need visual review and refinement before this can be considered a finished match.
+
+## Website and download
+
+The promotional website is configured for GitHub Pages at
+[zelvior.github.io/gridline-font](https://zelvior.github.io/gridline-font/).
+It becomes available when these files are merged into the `main` branch and
+GitHub Pages finishes deploying. Try the typeface, explore the available
+styles and delivery options, or download the
+[development family ZIP](downloads/GridLine-Family.zip). The font is still
+experimental; see its current status below.
 
 ## Current coverage
 
@@ -120,13 +131,33 @@ and decorations. Review it manually; it does not certify visual quality.
 
 ## Web fonts and CDN
 
-The small `cdn/` files are intentionally tracked so jsDelivr can serve them
-from a **public commit or release tag** without GitHub Pages or release-asset
-redirects. Replace `COMMIT_OR_TAG` with a published commit SHA or tag:
+The `cdn/` assets are tracked for multiple delivery routes. Choose **one**
+stylesheet, not all of them. jsDelivr and githack can serve an immutable
+public commit SHA or release tag without release-asset redirects. Replace
+`COMMIT_OR_TAG` with a published commit SHA or tag:
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/zelvior/gridline-font@COMMIT_OR_TAG/cdn/gridline.css">
 ```
+
+Or use githack's production CDN, also pinned to a full commit SHA:
+
+```html
+<link rel="stylesheet" href="https://rawcdn.githack.com/zelvior/gridline-font/COMMIT_OR_TAG/cdn/gridline.css">
+```
+
+After this PR is merged and Pages has deployed, the repository's GitHub Pages
+copy will also be available at:
+
+```html
+<link rel="stylesheet" href="https://zelvior.github.io/gridline-font/cdn/gridline.css">
+```
+
+Pages follows `main` and is **not** immutable or commit-pinned. Its deployment
+and CORS availability should be checked before relying on cross-origin use.
+Provider outages, caching, limits and policies are outside this repository's
+control; self-hosting remains an option. The website's CDN examples use an
+existing development commit, not a stable release.
 
 ```css
 .brand { font-family: 'GridLine', sans-serif; }
@@ -150,15 +181,19 @@ glyph. Letters and combining marks stay together so shaping works. Unsupported
 characters fall back to another font; text using both groups can load both.
 No JavaScript is required on consuming pages.
 
-To update the tracked CDN assets after editing outlines or `VERSION`, run
-`python scripts/sync_cdn.py` and commit the `cdn/` changes. Tests verify that the
+To update the tracked CDN assets and website download after editing outlines or
+`VERSION`, run `python scripts/sync_cdn.py` and commit the `cdn/` and
+`downloads/` changes. Tests verify that the
 checked-in files match a fresh build. A separate workflow fetches the
-commit-pinned CDN files and checks their bytes, font MIME type, and cross-origin
-headers after CDN changes are pushed. For self-hosting, serve the files in
+commit-pinned files on jsDelivr and githack and checks their bytes, font MIME
+type, and cross-origin headers after CDN changes are pushed. For self-hosting, serve the files in
 `GridLine-Webfonts.zip` together and allow cross-origin requests for the WOFF2
 files if your stylesheet is used from other origins. GitHub release attachments
 are downloads, not a reliable CSS CDN: release asset redirects do not preserve
 relative stylesheet URLs.
+
+See [deployment and discovery](docs/deployment.md) for GitHub Pages, CDN
+verification, structured data, and the limits of search indexing.
 
 ## GitHub Actions and releases
 

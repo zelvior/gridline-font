@@ -86,6 +86,9 @@ class FamilyTests(unittest.TestCase):
             self.assertIsNone(z.testzip())
             expected = {f".{ext}/GridLine-{style}.{ext}" for ext in ("ttf", "otf") for style in STYLES}
             self.assertEqual(set(z.namelist()), expected | {".ttf/GridLine-Variable.ttf", "LICENSE.txt"})
+        self.assertEqual((self.out / "family.zip").read_bytes(),
+                         (ROOT / "downloads/GridLine-Family.zip").read_bytes(),
+                         "Run python scripts/sync_cdn.py to refresh the website download")
 
     def test_family_metadata_and_decorations(self):
         for style in STYLES:

@@ -21,13 +21,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${GITHUB_SHA}/cdn"
-          for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 GridLine-Variable-text.woff2 GridLine-Variable-symbols.woff2; do
-            curl --fail --silent --show-error --location --retry 8 --retry-delay 5 --retry-all-errors \
-              --dump-header "$RUNNER_TEMP/$file.headers" --output "$RUNNER_TEMP/$file" "$base/$file"
-            cmp "cdn/$file" "$RUNNER_TEMP/$file"
-            if [[ "$file" == *.woff2 ]]; then
-              grep -qiE '^access-control-allow-origin:[[:space:]]*\*' "$RUNNER_TEMP/$file.headers"
-              grep -qiE '^content-type:[[:space:]]*(font/woff2|application/font-woff2|application/octet-stream)' "$RUNNER_TEMP/$file.headers"
-            fi
+          for base in \
+            "https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${GITHUB_SHA}/cdn" \
+            "https://rawcdn.githack.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/cdn"; do
+            echo "Checking $base"
+            for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 GridLine-Variable-text.woff2 GridLine-Variable-symbols.woff2; do
+              curl --fail --silent --show-error --location --retry 8 --retry-delay 5 --retry-all-errors \
+                --dump-header "$RUNNER_TEMP/$file.headers" --output "$RUNNER_TEMP/$file" "$base/$file"
+              cmp "cdn/$file" "$RUNNER_TEMP/$file"
+              if [[ "$file" == *.woff2 ]]; then
+                grep -qiE '^access-control-allow-origin:[[:space:]]*\*' "$RUNNER_TEMP/$file.headers"
+                grep -qiE '^content-type:[[:space:]]*(font/woff2|application/font-woff2|application/octet-stream)' "$RUNNER_TEMP/$file.headers"
+              fi
+            done
           done

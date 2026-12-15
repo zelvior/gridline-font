@@ -1,0 +1,7 @@
+{
+  "name": "gridline-site-checks",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {"test:site": "node tests/site_browser.cjs"},
+  "devDependencies": {"playwright-core": "1.57.0"}
+}

@@ -1,0 +1,17 @@
+# GridLine
+
+> GridLine is an experimental futuristic geometric display font designed and built solely by Zelvior in Pakistan. It is under development, not production-ready.
+
+- Official website: https://zelvior.github.io/gridline-font/
+- Source repository: https://github.com/zelvior/gridline-font
+- License: GPL-3.0 without a font exception: https://github.com/zelvior/gridline-font/blob/main/LICENSE
+- Family and usage: https://github.com/zelvior/gridline-font/blob/main/docs/family.md
+- Quality and known limitations: https://github.com/zelvior/gridline-font/blob/main/docs/quality-plan.md
+
+## Current capabilities
+
+Regular, Italic (mechanical oblique), Condensed, Condensed Italic, Expanded and Expanded Italic are available as TTF and CFF OTF. An experimental variable TTF provides wdth and slnt axes; it has no wght axis or variable OTF. Small caps are provisional OpenType features. The web build has text and symbol WOFF2 subsets.
+
+## Limitations
+
+Thin through Black weight styles and Bold Italic are not implemented. Coverage, spacing, individual outlines, hinting and cross-platform testing are incomplete. The font is based on an approximate tracing of a raster specimen. The repository documents known audit findings. A future release may change these details; consult the repository for the current status.

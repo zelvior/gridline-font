@@ -57,7 +57,7 @@ The single `cdn/gridline.css` stylesheet contains the `GridLine` regular face
 and `GridLine Variable` face, each divided into exact Unicode-range text and
 symbol subsets. Static italic/width effects are available through the variable
 face's axes; static desktop OTF/TTF files are not individually served by the
-stylesheet. To use a public pushed commit or release tag, follow the
+stylesheet. For jsDelivr, githack, or the GitHub Pages copy, follow the
 [README CDN instructions](../README.md#web-fonts-and-cdn). Do not use the
 placeholder literally. To self-host, extract `GridLine-Webfonts.zip` and serve
 its CSS and WOFF2 files from the same directory; allow cross-origin requests if

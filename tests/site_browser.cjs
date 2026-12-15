@@ -1,0 +1,70 @@
+/* Real-browser smoke checks for the static site. No network or analytics. */
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+
+const root = path.resolve(__dirname, '..');
+const mime = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.woff2':'font/woff2', '.svg':'image/svg+xml', '.webp':'image/webp', '.jpg':'image/jpeg', '.zip':'application/zip'};
+const server = http.createServer((req, res) => {
+  const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  const name = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+  if (!name.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
+  fs.readFile(name, (error, data) => {
+    if (error) { res.writeHead(404); res.end('Not found'); return; }
+    res.writeHead(200, {'Content-Type': mime[path.extname(name)] || 'application/octet-stream'});
+    res.end(data);
+  });
+});
+(async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const executablePath = process.env.CHROME_PATH || '/usr/bin/google-chrome';
+  let browser;
+  try {
+    browser = await chromium.launch({executablePath, args:['--no-sandbox'], headless:true});
+    fs.mkdirSync(path.join(root, 'build/site-screenshots'), {recursive:true});
+    for (const [label, viewport] of [['desktop', {width:1440,height:900}], ['mobile', {width:390,height:844}]]) {
+      const page = await browser.newPage({viewport, deviceScaleFactor:1});
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
+      await page.goto(origin, {waitUntil:'networkidle'});
+      await page.evaluate(async () => {
+        await document.fonts.load('16px "GridLine"', 'GridLine');
+        await document.fonts.load('16px "GridLine Variable"', 'GridLine');
+        await document.fonts.ready;
+      });
+      assert(await page.evaluate(() => document.fonts.check('16px "GridLine"')));
+      assert(await page.evaluate(() => document.fonts.check('16px "GridLine Variable"')));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${label}: horizontal overflow`);
+      assert.match(await page.title(), /GridLine/);
+      await page.screenshot({path:path.join(root, `build/site-screenshots/${label}.png`), fullPage:true});
+      await page.locator('#type-input').fill('YOUR TEXT');
+      await page.locator('#width-range').fill('75');
+      await page.locator('#slant-range').fill('-12');
+      await page.locator('#small-caps').check();
+      assert.equal(await page.locator('#type-input').inputValue(), 'YOUR TEXT');
+      assert.match(await page.locator('#type-input').evaluate(el => el.style.fontVariationSettings), /"wdth" 75.*"slnt" -12/);
+      assert.match(await page.locator('#type-input').evaluate(el => el.style.fontFeatureSettings), /"smcp" 1/);
+      await page.locator('#reset-test').click();
+      assert.equal(await page.locator('#type-input').inputValue(), 'The future is\nlooking sharp.');
+      assert.equal(await page.locator('#width-range').inputValue(), '100');
+      for (const [provider, expected] of [['githack','rawcdn.githack.com'], ['pages','zelvior.github.io'], ['jsdelivr','cdn.jsdelivr.net']]) {
+        const button = page.locator(`[data-provider="${provider}"]`);
+        await button.click();
+        assert.equal(await button.getAttribute('aria-pressed'), 'true');
+        assert.match(await page.locator('#cdn-code').textContent(), new RegExp(expected.replaceAll('.', '\\.')));
+      }
+      await page.locator('details').first().locator('summary').click();
+      assert.equal(await page.locator('details').first().evaluate(el => el.open), true);
+      assert.deepEqual(errors, [], `${label}: resource or script errors`);
+      console.log(`${label}: font loading, layout, controls and navigation passed`);
+      await page.close();
+    }
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

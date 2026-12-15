@@ -38,6 +38,7 @@ jobs:
           python scripts/package_family.py
           python scripts/build_webfonts.py --variable build/GridLine-Variable.ttf
           python scripts/check_fontbakery.py
+          cmp build/GridLine-Family.zip downloads/GridLine-Family.zip
           for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 GridLine-Variable-text.woff2 GridLine-Variable-symbols.woff2 LICENSE.txt; do
             cmp "build/cdn/$file" "cdn/$file"
           done

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the small Git-tracked jsDelivr files using the committed VERSION."""
+"""Regenerate tracked web subsets and the website family download."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,6 +13,11 @@ def main():
         subprocess.run([sys.executable, str(ROOT / "scripts" / script)], check=True)
     subprocess.run([sys.executable, str(ROOT / "scripts/build_webfonts.py"),
                     "--variable", str(ROOT / "build/GridLine-Variable.ttf")], check=True)
+    subprocess.run([sys.executable, str(ROOT / "scripts/package_family.py")], check=True)
+    downloads = ROOT / "downloads"
+    downloads.mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / "build/GridLine-Family.zip", downloads / "GridLine-Family.zip")
+    print(f"Synced {downloads / 'GridLine-Family.zip'}")
     destination = ROOT / "cdn"
     destination.mkdir(exist_ok=True)
     for name in ("gridline.css", "GridLine-Regular-text.woff2",

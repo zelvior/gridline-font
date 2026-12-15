@@ -54,6 +54,7 @@ The following are built now:
 | Condensed Italic / Expanded Italic | yes | yes | Combined width and oblique transforms |
 | Variable | yes | no | Continuous `wdth` 75–125 and `slnt` −12–0; **no weight axis** |
 | Small caps | OpenType feature | OpenType feature | Provisional scaled capitals, not separate fonts |
+| Tabular figures | OpenType feature | OpenType feature | Equal-width digits through `tnum` |
 
 Thin/Hairline, Light, Medium, Semi-Bold, Bold, Bold Italic, Extra-Bold and Black
 are **not implemented**. They need individually drawn, interpolation-compatible
@@ -69,7 +70,9 @@ characters with corresponding uppercase/lowercase outlines. Underline and
 strikethrough are **text decorations**, not separate font files; use your
 application's underline/strikethrough controls or CSS below. The font does not
 bake lines into glyphs, so a line can extend across word spacing.
-See [family and usage details](docs/family.md) for implementation and limitations.
+Figures are proportional by default. Enable `tnum` for equal-width digits; it
+does not make punctuation tabular. See [family and usage details](docs/family.md)
+for implementation and limitations.
 
 ## Source and local build
 
@@ -127,7 +130,7 @@ a text input, and the mapped characters. When running a remote development
 environment, use its forwarded port URL instead of localhost. Stop the server with
 Ctrl+C when finished. Open `docs/family-proof.html` from the same server for
 an editable, printable proof of each built style, variable axes, small caps,
-and decorations. Review it manually; it does not certify visual quality.
+tabular numbers and decorations. Review it manually; it does not certify visual quality.
 
 ## Web fonts and CDN
 
@@ -167,6 +170,7 @@ existing development commit, not a stable release.
 .wide { font-family: 'GridLine Variable', sans-serif;
         font-variation-settings: 'wdth' 125, 'slnt' -12; }
 .small-caps { font-feature-settings: 'smcp' 1, 'c2sc' 1; }
+.tabular { font-variant-numeric: tabular-nums; }
 .underlined { text-decoration-line: underline; }
 .struck { text-decoration-line: line-through; }
 ```

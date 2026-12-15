@@ -51,6 +51,21 @@ Underline and strikethrough are renderer-provided decorations, not baked-in
 outlines or separate installed fonts. They are not suitable substitutes if an
 application explicitly requires permanent lines in the glyph outlines.
 
+## Figures and numeric alignment
+
+The figures are scaled to the common cap height. Proportional digits are the
+normal default. Enable the OpenType `tnum` feature for equal-width digits in
+columns, prices or clocks, for example:
+
+```css
+.numbers { font-variant-numeric: tabular-nums; }
+/* Or font-feature-settings: 'tnum' 1; */
+```
+
+Tabular figures use the same drawn outlines with additional side spacing;
+punctuation is not tabular. Browser and application OpenType support varies.
+Check the result in your target environment.
+
 ## CDN and self-hosting
 
 The single `cdn/gridline.css` stylesheet contains the `GridLine` regular face
@@ -82,7 +97,7 @@ it does not prove layout quality in every browser.
 
 After building, serve the repository locally (see the README) and open
 `docs/family-proof.html`. It lets reviewers edit the sample, inspect each static
-face and variable width/slant, toggle small caps and decorations, and print a
+face and variable width/slant, toggle small caps, tabular numbers and decorations, and print a
 proof. Verify font loading and inspect at different sizes and in target apps;
 the proof is a review aid, not an automated quality certification.
 

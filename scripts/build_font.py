@@ -26,6 +26,9 @@ SOURCE = ROOT / "sources" / "glyphs.json"
 HORIZONTAL_SCALE = 1.3
 SMALLCAP_X_SCALE = 0.86
 SMALLCAP_Y_SCALE = 0.75
+# Numeral specimen traces are 760 units tall; most capital letters are 620.
+# Uniformly scale the traces to cap height without changing their proportions.
+FIGURE_SCALE = 620 / 760
 
 
 def outline(shape, width, clockwise):
@@ -93,7 +96,7 @@ def clean_outline(path, transform):
     return cleaned
 
 
-def add_layout_features(font, glyph_names, bounds_by_name, advances, smallcaps, mark_anchor_x):
+def add_layout_features(font, glyph_names, bounds_by_name, advances, smallcaps, tabular, mark_anchor_x):
     """Add a small, reviewable kern set and attachment for supported accents."""
     above_marks = "\u0300\u0301\u0302\u0303\u0304\u0308\u030a\u030c"
     below_marks = "\u0327"
@@ -161,6 +164,11 @@ def add_layout_features(font, glyph_names, bounds_by_name, advances, smallcaps, 
     for base, name in smallcaps.items():
         lines.append(f"sub {base} by {name};")
     lines.append("} c2sc;")
+    # Proportional figures remain the default; tnum opts in to aligned columns.
+    lines.append("feature tnum {")
+    for base, name in tabular.items():
+        lines.append(f"sub {base} by {name};")
+    lines.append("} tnum;")
     # Manual pairs are intentionally conservative until a full spacing review.
     kern_pairs = {
         "AV": -90, "AW": -75, "AY": -90, "VA": -90, "WA": -75, "YA": -90,
@@ -224,7 +232,9 @@ def build(data, output, version, is_ttf):
     smallcaps = {name: f"{name}.sc" for char, name in glyph_names.items()
                  if char.isupper() and len(char.lower()) == 1 and char.lower() in glyph_names}
     smallcap_bases = {name: base for base, name in smallcaps.items()}
-    glyph_order = [".notdef", "space"] + list(glyph_names.values()) + list(smallcaps.values())
+    tabular = {glyph_names[c]: f"{glyph_names[c]}.tf" for c in "0123456789"}
+    glyph_order = ([".notdef", "space"] + list(glyph_names.values()) +
+                   list(smallcaps.values()) + list(tabular.values()))
     advances = {name: data["advanceWidth"] for name in glyph_order}
     advances["space"] = round(data["advanceWidth"] / 2)
     for char, name in glyph_names.items():
@@ -263,12 +273,17 @@ def build(data, output, version, is_ttf):
         return result
 
     for name in glyph_order:
+        if name in tabular.values():
+            continue  # Created from the finished proportional figures below.
         char = name_to_char.get(name, "")
         horizontal_padding = (advances[name] - 700 * HORIZONTAL_SCALE) / 2
         if name in smallcap_bases:
             scale_x = HORIZONTAL_SCALE * SMALLCAP_X_SCALE
             transform = (scale_x, 0, 0, SMALLCAP_Y_SCALE,
                          advances[name] / 2 - 280 * scale_x, 0)
+        elif char and char in "0123456789":
+            transform = (HORIZONTAL_SCALE * FIGURE_SCALE, 0, 0, FIGURE_SCALE,
+                         91 + horizontal_padding, 0)
         elif char and unicodedata.category(char).startswith("M"):
             transform = (HORIZONTAL_SCALE, 0, 0, 1, -data["advanceWidth"] / 2,
                          0 if char == "\u0327" else 750)
@@ -344,6 +359,14 @@ def build(data, output, version, is_ttf):
             bounds_by_name[name] = bounds_of(drawings[name])
             advances[name] = round(bounds[2] - bounds[0] + 140)
 
+    # Center each unaltered proportional outline in a shared advance cell.
+    # This preserves figure topology and makes variable masters compatible.
+    tabular_advance = max(advances[base] for base in tabular)
+    for base, name in tabular.items():
+        drawings[name] = translate(drawings[base], (tabular_advance - advances[base]) // 2)
+        bounds_by_name[name] = bounds_of(drawings[name])
+        advances[name] = tabular_advance
+
     metrics = {}
     glyphs = {}
     for name in glyph_order:
@@ -386,7 +409,7 @@ def build(data, output, version, is_ttf):
     # Fixed 16.16 can encode two decimal digits for each of minor and patch.
     # This preserves semantic-version ordering in the OpenType head table.
     font.font["head"].fontRevision = major + minor / 100 + patch / 10000
-    add_layout_features(font, glyph_names, bounds_by_name, advances, smallcaps, mark_origin_x)
+    add_layout_features(font, glyph_names, bounds_by_name, advances, smallcaps, tabular, mark_origin_x)
     add_static_stat(font.font)
     # Use Unicode/Windows name records; legacy Mac encoding records are not
     # needed by modern systems and cannot represent all Unicode family names.

@@ -3,20 +3,24 @@
   const input = byId('type-input');
   const controls = ['size', 'width', 'slant'].map(name => byId(`${name}-range`));
   const caps = byId('small-caps');
+  const tabular = byId('tabular-nums');
   const defaults = { size: 64, width: 100, slant: 0, text: 'The future is\nlooking sharp.' };
   function updateTester() {
     const [size, width, slant] = controls.map(el => Number(el.value));
     input.style.fontSize = `${size}px`;
     input.style.fontVariationSettings = `'wdth' ${width}, 'slnt' ${slant}`;
-    input.style.fontFeatureSettings = caps.checked ? "'smcp' 1, 'c2sc' 1" : 'normal';
+    const features = [];
+    if (caps.checked) features.push("'smcp' 1", "'c2sc' 1");
+    if (tabular.checked) features.push("'tnum' 1");
+    input.style.fontFeatureSettings = features.join(', ') || 'normal';
     byId('size-output').value = `${size} PX`;
     byId('width-output').value = `${width}%`;
     byId('slant-output').value = `${slant}°`;
   }
-  [...controls, caps].forEach(el => el.addEventListener('input', updateTester));
+  [...controls, caps, tabular].forEach(el => el.addEventListener('input', updateTester));
   byId('reset-test').addEventListener('click', () => {
     controls.forEach(el => { el.value = defaults[el.id.split('-')[0]]; });
-    caps.checked = false; input.value = defaults.text; updateTester(); input.focus();
+    caps.checked = false; tabular.checked = false; input.value = defaults.text; updateTester(); input.focus();
   });
   // Keep immutable GitHub-backed URLs pinned to an already published font commit.
   const revision = 'd37961c0d71ad57863fbffe637a3120764dfb803';

@@ -40,6 +40,20 @@ const server = http.createServer((req, res) => {
       });
       assert(await page.evaluate(() => document.fonts.check('16px "GridLine"')));
       assert(await page.evaluate(() => document.fonts.check('16px "GridLine Variable"')));
+      const widths = await page.evaluate(() => {
+        const el = document.createElement('span');
+        Object.assign(el.style, {fontFamily: '"GridLine Variable"', fontSize: '48px', display: 'inline-block'});
+        document.body.append(el);
+        const measure = (text, features) => {
+          el.style.fontFeatureSettings = features; el.textContent = text;
+          return el.getBoundingClientRect().width;
+        };
+        const result = {one: measure('1111', 'normal'), eight: measure('8888', 'normal'),
+          tabOne: measure('1111', '"tnum" 1'), tabEight: measure('8888', '"tnum" 1')};
+        el.remove(); return result;
+      });
+      assert(Math.abs(widths.tabOne - widths.tabEight) < 0.1, `${label}: tabular digits ${JSON.stringify(widths)}`);
+      assert(Math.abs(widths.one - widths.eight) > 1, `${label}: proportional digits ${JSON.stringify(widths)}`);
       const layout = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth - window.innerWidth,
         elements: [...document.querySelectorAll('body *')].map(el => ({
@@ -65,12 +79,15 @@ const server = http.createServer((req, res) => {
       await page.locator('#width-range').fill('75');
       await page.locator('#slant-range').fill('-12');
       await page.locator('#small-caps').check();
+      await page.locator('#tabular-nums').check();
       assert.equal(await page.locator('#type-input').inputValue(), 'YOUR TEXT');
       assert.match(await page.locator('#type-input').evaluate(el => el.style.fontVariationSettings), /"wdth" 75.*"slnt" -12/);
       assert.match(await page.locator('#type-input').evaluate(el => el.style.fontFeatureSettings), /"smcp"(?: 1)?/);
+      assert.match(await page.locator('#type-input').evaluate(el => el.style.fontFeatureSettings), /"tnum"(?: 1)?/);
       await page.locator('#reset-test').click();
       assert.equal(await page.locator('#type-input').inputValue(), 'The future is\nlooking sharp.');
       assert.equal(await page.locator('#width-range').inputValue(), '100');
+      assert.equal(await page.locator('#tabular-nums').isChecked(), false);
       for (const [provider, expected] of [['githack','rawcdn.githack.com'], ['pages','zelvior.github.io'], ['jsdelivr','cdn.jsdelivr.net']]) {
         const button = page.locator(`[data-provider="${provider}"]`);
         await button.click();

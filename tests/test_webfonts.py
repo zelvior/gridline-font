@@ -103,6 +103,21 @@ class WebFontTests(unittest.TestCase):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(symbols, sample))
 
+    def test_tabular_figure_subsets(self):
+        text = self.site / "GridLine-Regular-text.woff2"
+        full = shape(self.full, "0123456789", features={"tnum": True})
+        subset = shape(text, "0123456789", features={"tnum": True})
+        # Subsetting may strip names for alternate glyphs, but not positioning.
+        self.assertEqual([g[1:] for g in full], [g[1:] for g in subset])
+        self.assertEqual(len({g[1] for g in subset}), 1)
+        variable_text = self.site / "GridLine-Variable-text.woff2"
+        for width, slant in ((75, 0), (100, -12), (125, 0), (87, -6)):
+            loc = {'wdth': width, 'slnt': slant}
+            full = shape(self.variable, "0123456789", loc, {'tnum': True})
+            subset = shape(variable_text, "0123456789", loc, {'tnum': True})
+            self.assertEqual([g[1:] for g in full], [g[1:] for g in subset])
+            self.assertEqual(len({g[1] for g in subset}), 1)
+
     def test_webfont_license_metadata(self):
         for face in ("Regular", "Variable"):
             for group in ("text", "symbols"):

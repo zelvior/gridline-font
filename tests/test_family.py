@@ -159,6 +159,45 @@ class FamilyTests(unittest.TestCase):
             # Accents replace rather than duplicate the dot on lowercase i.
             self.assertEqual(glyf[cmap[ord(accented)]].numberOfContours, 3 if accented == "ï" else 2, accented)
 
+    def test_cap_height_figures_and_tabular_numbers(self):
+        digits = '0123456789'
+        variable = self.out / 'GridLine-Variable.ttf'
+        for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
+                                    (125, 0, 'Expanded'), (100, -12, 'Italic'),
+                                    (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic')):
+            for ext in ('ttf', 'otf'):
+                path = self.out / f'GridLine-{style}.{ext}'
+                with self.subTest(style=style, ext=ext), TTFont(path) as font:
+                    regular = shape(path, digits)
+                    tabular = shape(path, digits, {'tnum': True})
+                    self.assertEqual(len({x[1] for x in tabular}), 1)
+                    self.assertGreater(len({x[1] for x in regular}), 1)
+                    self.assertTrue(all(t[0] == r[0] + '.tf' for r, t in zip(regular, tabular)))
+                    self.assertEqual(sum(x[1] for x in shape(path, '1111', {'tnum': True})),
+                                     sum(x[1] for x in shape(path, '8888', {'tnum': True})))
+                    gs = font.getGlyphSet()
+                    for r, t in zip(regular, tabular):
+                        boxes, areas = [], []
+                        for name in (r[0], t[0]):
+                            box, area = BoundsPen(gs), AreaPen(gs)
+                            gs[name].draw(box)
+                            gs[name].draw(area)
+                            boxes.append(box.bounds)
+                            areas.append(abs(area.value))
+                        self.assertEqual((boxes[0][1], boxes[0][3]), (0, 620), r[0])
+                        # Master transforms round coordinates independently,
+                        # so translated copies can differ by one unit at edges.
+                        self.assertAlmostEqual(boxes[0][2] - boxes[0][0],
+                                               boxes[1][2] - boxes[1][0], delta=1)
+                        self.assertEqual((boxes[0][1], boxes[0][3]), (boxes[1][1], boxes[1][3]))
+                        self.assertAlmostEqual(areas[0], areas[1], delta=max(1, areas[0] * 0.02))
+                    self.assertEqual(tabular, shape(variable, digits, {'tnum': True},
+                                                     {'wdth': width, 'slnt': slant}))
+        # Interpolated positions must keep every digit the same width too.
+        for width, slant in ((87, -6), (112, -3)):
+            figures = shape(variable, digits, {'tnum': True}, {'wdth': width, 'slnt': slant})
+            self.assertEqual(len({x[1] for x in figures}), 1)
+
     def test_mark_clearance_across_static_and_variable_styles(self):
         for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
                                     (125, 0, 'Expanded'), (100, -12, 'Italic'),

@@ -11,7 +11,7 @@
 
 ## Current capabilities
 
-Regular, Italic (mechanical oblique), Condensed, Condensed Italic, Expanded and Expanded Italic are available as TTF and CFF OTF. An experimental variable TTF provides wdth and slnt axes; it has no wght axis or variable OTF. Small caps are provisional OpenType features. The web build has text and symbol WOFF2 subsets.
+Regular, Italic (mechanical oblique), Condensed, Condensed Italic, Expanded and Expanded Italic are available as TTF and CFF OTF. An experimental variable TTF provides wdth and slnt axes; it has no wght axis or variable OTF. Small caps are provisional OpenType features; tabular digits are available via tnum. The web build has text and symbol WOFF2 subsets.
 
 ## Limitations
 

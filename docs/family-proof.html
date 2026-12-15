@@ -35,7 +35,7 @@ input[type=range]{width:100%}button{padding:.65rem 1rem;border:1px solid #333;ba
 ÁV x̄ x́̄ café Ελληνικά ∞⊕</textarea></label>
 <label>Variable width: <span id="width-value">100</span><input id="width" type="range" min="75" max="125" value="100"></label>
 <label>Variable slant: <span id="slant-value">0</span>°<input id="slant" type="range" min="-12" max="0" value="0"></label>
-<div><label><input type="checkbox" id="caps"> Small-cap features</label><label><input type="checkbox" id="underline"> Underline</label><label><input type="checkbox" id="strike"> Strikethrough</label></div>
+<div><label><input type="checkbox" id="caps"> Small-cap features</label><label><input type="checkbox" id="tabular"> Tabular numbers</label><label><input type="checkbox" id="underline"> Underline</label><label><input type="checkbox" id="strike"> Strikethrough</label></div>
 <button type="button" id="print">Print proof</button>
 </div>
 </header>
@@ -57,12 +57,15 @@ function update() {
   get('width-value').textContent = width; get('slant-value').textContent = slant;
   for (const sample of document.querySelectorAll('.sample')) {
     sample.textContent = get('text').value;
-    sample.style.fontFeatureSettings = get('caps').checked ? "'smcp' 1, 'c2sc' 1" : 'normal';
+    const features = [];
+    if (get('caps').checked) features.push("'smcp' 1", "'c2sc' 1");
+    if (get('tabular').checked) features.push("'tnum' 1");
+    sample.style.fontFeatureSettings = features.join(', ') || 'normal';
     sample.style.textDecorationLine = [get('underline').checked ? 'underline' : '', get('strike').checked ? 'line-through' : ''].filter(Boolean).join(' ') || 'none';
   }
   for (const el of grid.lastElementChild.querySelectorAll('.sample, .glyphs')) el.style.fontVariationSettings = `'wdth' ${width}, 'slnt' ${slant}`;
 }
-for (const id of ['text','width','slant','caps','underline','strike']) get(id).addEventListener('input', update);
+for (const id of ['text','width','slant','caps','tabular','underline','strike']) get(id).addEventListener('input', update);
 get('print').addEventListener('click', () => window.print());
 Promise.all(faces.map(([, family]) => document.fonts.load(`24px '${family}'`, 'GridLine'))).then(results => {
   get('status').textContent = results.every(result => result.length) ? 'All seven build files loaded.' : 'One or more font files did not load. Run the family build.';

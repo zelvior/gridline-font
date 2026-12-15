@@ -18,6 +18,9 @@ match. In particular, its plain A and accented A have different crossbars.
   forms now use their base letter plus a shared mark; other traces still need
   individual review. Proportional spacing and shorter typographic line metrics
   reduce the former excessive padding and selection height.
+- Figures are scaled uniformly to the common 620-unit cap height; proportional
+  figures are the default, with a `tnum` alternate for equal-width digits.
+  Static, variable and web subsets are checked for shaping and alignment.
 - Selected punctuation, paired brackets and arithmetic symbols have editable
   vector refinements. Their baselines, mirrored dimensions, dash hierarchy and
   math-sign widths are regression-tested. They are interpretations, not original

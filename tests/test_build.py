@@ -257,9 +257,10 @@ class BuildTests(unittest.TestCase):
                     pen = BoundsPen(gs)
                     gs[cmap[ord(char)]].draw(pen)
                     self.assertEqual((pen.bounds[1], pen.bounds[3]), (0, 500), char)
-                # A has a crossbar and an open counter. G is distinguishable
+                # A has no crossbar. G is distinguishable
                 # from C and has no diagonal slash across its counter.
-                for char, point, ink in (('A', (414, 230), True), ('A', (414, 340), False),
+                for char, point, ink in (('A', (414, 230), False), ('A', (414, 340), False),
+                                         ('A', (250, 230), True), ('A', (579, 230), True),
                                          ('C', (400, 310), False), ('G', (400, 310), True),
                                          ('G', (220, 430), False), ('i', (140, 580), True),
                                          ('i', (140, 520), False)):

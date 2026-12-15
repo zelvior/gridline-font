@@ -5,6 +5,7 @@ The full JSON reports remain available in build/quality. A successful process
 means there were no *unexpected* results; it does not mean production readiness.
 """
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -18,6 +19,31 @@ KNOWN_UNIVERSAL_FAILURES = {("family.win_ascent_and_descent", "descent")}
 KNOWN_UNIVERSAL_WARNINGS = {
     ("caps_vertically_centered", "vertical-metrics-not-centered"),
 }
+
+
+# FontBakery expects a closed crossbar/counter in these conventional A forms.
+# Only the intentional, crossbar-free A counts are acceptable; never blanket
+# allow contour_count, since other glyphs could genuinely regress.
+UNBARRED_A_COUNTS = {
+    ('A', 1, 2), ('Agrave', 2, 3), ('Aacute', 2, 3),
+    ('Acircumflex', 2, 3), ('Atilde', 2, 3), ('Adieresis', 3, 4),
+}
+
+
+def is_unbarred_a_warning(message):
+    if not isinstance(message, dict) or message.get('code') != 'contour-count':
+        return False
+    text = message.get('message')
+    if not isinstance(text, str):
+        return False
+    lines = [line.strip() for line in text.splitlines() if line.strip().startswith('- ')]
+    if not lines:
+        return False
+    for line in lines:
+        match = re.fullmatch(r'- Glyph name: (\S+)\s+Contours detected: (\d+)\s+Expected: (\d+)', line)
+        if not match or (match[1], int(match[2]), int(match[3])) not in UNBARRED_A_COUNTS:
+            return False
+    return True
 
 
 def main():
@@ -57,7 +83,9 @@ def main():
                     finding = (check["module"], code)
                     known = ((status == "FAIL" and finding in KNOWN_FAILURES) or
                              (profile == "universal" and status == "WARN" and
-                              finding in KNOWN_UNIVERSAL_WARNINGS) or
+                              (finding in KNOWN_UNIVERSAL_WARNINGS or
+                               (finding == ("contour_count", "contour-count") and
+                                is_unbarred_a_warning(message)))) or
                              (profile == "universal" and status == "FAIL" and
                               finding in KNOWN_UNIVERSAL_FAILURES))
                     if not known:

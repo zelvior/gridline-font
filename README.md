@@ -30,7 +30,7 @@ checked in both built formats; ambiguous marks in the image may have other
 interpretations. See [`sources/glyphs.json`](sources/glyphs.json) for the
 editable characters, plus ordinary space and non-breaking space. The plain
 lowercase leans forward. The reference draws plain and accented A differently;
-the current font deliberately gives A a crossbar and builds accented forms
+the current font uses a crossbar-free capital A and builds accented forms
 from the refined base and shared marks. These interpretations are not an exact
 reproduction of the specimen.
 
@@ -98,7 +98,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
-python scripts/build_font.py --version 0.1.3
+python scripts/build_font.py --version 0.1.4
 python scripts/build_variable.py
 python scripts/package_family.py
 python scripts/build_webfonts.py --variable build/GridLine-Variable.ttf
@@ -214,8 +214,8 @@ create a tag or publish a release.
 
 To publish, update and commit `VERSION` and the synchronized CDN assets, then
 run **Release font** from the Actions tab on the desired branch or commit and
-enter the exact version in `VERSION` (for example, `0.1.3`). It tests and builds
-the font, verifies the CDN assets, then creates tag `v0.1.3` at the selected
+enter the exact version in `VERSION` (for example, `0.1.4`). It tests and builds
+the font, verifies the CDN assets, then creates tag `v0.1.4` at the selected
 commit and a GitHub **prerelease** with the
 family ZIP, webfont ZIP, and license attached. The family ZIP contains only
 the currently implemented styles listed above. It refuses to reuse an

@@ -214,6 +214,12 @@ existing tag. The workflow needs `contents: write` and the repository's Actions
 settings and tag protection rules must allow release creation. Run it only for
 commits you intend to release; a release contains the current incomplete font.
 
+## Contributing and sharing
+
+Feedback and contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md)
+and the issue templates. The optional [launch kit](docs/launch-kit.md) contains
+accurate project descriptions and a post-deployment checklist.
+
 ## License
 
 This repository currently uses [GPL-3.0](LICENSE). No font-specific license or

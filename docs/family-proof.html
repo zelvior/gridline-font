@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GridLine family review proof</title>
+<style>
+@font-face{font-family:ProofRegular;src:url('../build/GridLine-Regular.ttf')}
+@font-face{font-family:ProofItalic;src:url('../build/GridLine-Italic.ttf')}
+@font-face{font-family:ProofCondensed;src:url('../build/GridLine-Condensed.ttf')}
+@font-face{font-family:ProofCondensedItalic;src:url('../build/GridLine-CondensedItalic.ttf')}
+@font-face{font-family:ProofExpanded;src:url('../build/GridLine-Expanded.ttf')}
+@font-face{font-family:ProofExpandedItalic;src:url('../build/GridLine-ExpandedItalic.ttf')}
+@font-face{font-family:ProofVariable;src:url('../build/GridLine-Variable.ttf');font-stretch:75% 125%}
+*{box-sizing:border-box}body{margin:0;color:#202328;background:#f4f4f1;font:16px/1.45 system-ui,sans-serif}
+header,main{max-width:1300px;margin:auto;padding:1.5rem}h1{margin:.2rem 0}p{max-width:85ch}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;align-items:end}
+label{display:block;font-weight:600}textarea{width:100%;min-height:5rem;font:inherit;resize:vertical;padding:.6rem}
+input[type=range]{width:100%}button{padding:.65rem 1rem;border:1px solid #333;background:white;cursor:pointer}
+.warning{padding:1rem;border-left:4px solid #c17c00;background:#fff5d9}
+#status{font-weight:600}.proofs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:1rem}
+.proof{background:white;border:1px solid #d6d7d3;border-radius:.25rem;padding:1rem;min-width:0;overflow-wrap:anywhere}
+.proof h2{font:600 14px system-ui;margin:0 0 .6rem;color:#555}.sample{font-size:32px;line-height:1.3;white-space:pre-wrap;font-synthesis:none}
+.glyphs{font-size:19px;line-height:1.5;overflow-wrap:anywhere;font-synthesis:none}
+@media print{header .controls,button,.warning{display:none}body{background:white}header,main{padding:.2rem}.proof{break-inside:avoid;border:1px solid #aaa}.proofs{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>GridLine family review proof</h1>
+<p class="warning">Experimental outlines only. A successful page load is not evidence of visual or production quality. Unsupported characters may use fallback fonts. Run the family build first and serve the repository over HTTP.</p>
+<p id="status" role="status">Loading fonts…</p>
+<div class="controls">
+<label>Proof text<textarea id="text">AVATAR To Wa — GridLine 2026
+ÁV Ā Tø ØV Søren x̄ x́̄ café Ελληνικά
+A &lt; B ≤ C ≈ D ≡ E  ⊕ ⊗ ⊙
+A Δ  △ ∇  ∇f = ∂f + √x</textarea></label>
+<label>Variable width: <span id="width-value">100</span><input id="width" type="range" min="75" max="125" value="100"></label>
+<label>Variable slant: <span id="slant-value">0</span>°<input id="slant" type="range" min="-12" max="0" value="0"></label>
+<div><label><input type="checkbox" id="caps"> Small-cap features</label><label><input type="checkbox" id="tabular"> Tabular numbers</label><label><input type="checkbox" id="underline"> Underline</label><label><input type="checkbox" id="strike"> Strikethrough</label></div>
+<button type="button" id="print">Print proof</button>
+</div>
+</header>
+<main><p>Review counters, spacing, accents, line decorations, clipping and consistency at multiple sizes. Compare against <a href="specimen-reference.png">the reference</a>. Characters outside the supported cmap can fall back.</p><div class="proofs" id="proofs"></div></main>
+<script>
+const faces = [['Regular','ProofRegular'],['Italic (oblique)','ProofItalic'],['Condensed','ProofCondensed'],['Condensed Italic','ProofCondensedItalic'],['Expanded','ProofExpanded'],['Expanded Italic','ProofExpandedItalic'],['Variable width / slant','ProofVariable']];
+const grid = document.getElementById('proofs');
+for (const [label, family] of faces) {
+  const section = document.createElement('section'); section.className = 'proof';
+  const title = document.createElement('h2'); title.textContent = label;
+  const sample = document.createElement('div'); sample.className = 'sample'; sample.style.fontFamily = `'${family}', sans-serif`;
+  const glyphs = document.createElement('div'); glyphs.className = 'glyphs'; glyphs.style.fontFamily = `'${family}', sans-serif`;
+  glyphs.textContent = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789 !? @#% & +−×÷ =≤≥ ←→ ∞⊕ ♥';
+  section.append(title, sample, glyphs); grid.append(section);
+}
+const get = id => document.getElementById(id);
+function update() {
+  const width = get('width').value, slant = get('slant').value;
+  get('width-value').textContent = width; get('slant-value').textContent = slant;
+  for (const sample of document.querySelectorAll('.sample')) {
+    sample.textContent = get('text').value;
+    const features = [];
+    if (get('caps').checked) features.push("'smcp' 1", "'c2sc' 1");
+    if (get('tabular').checked) features.push("'tnum' 1");
+    sample.style.fontFeatureSettings = features.join(', ') || 'normal';
+    sample.style.textDecorationLine = [get('underline').checked ? 'underline' : '', get('strike').checked ? 'line-through' : ''].filter(Boolean).join(' ') || 'none';
+  }
+  for (const el of grid.lastElementChild.querySelectorAll('.sample, .glyphs')) el.style.fontVariationSettings = `'wdth' ${width}, 'slnt' ${slant}`;
+}
+for (const id of ['text','width','slant','caps','tabular','underline','strike']) get(id).addEventListener('input', update);
+get('print').addEventListener('click', () => window.print());
+Promise.all(faces.map(([, family]) => document.fonts.load(`24px '${family}'`, 'GridLine'))).then(results => {
+  get('status').textContent = results.every(result => result.length) ? 'All seven build files loaded.' : 'One or more font files did not load. Run the family build.';
+}).catch(() => { get('status').textContent = 'One or more font files did not load. Run the family build.'; });
+update();
+</script>
+</body></html>

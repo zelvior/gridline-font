@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible font, website, CDN, or build issue
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for helping improve GridLine. Please do not include private content in a public issue.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Font installation or rendering
+        - Website or type tester
+        - CDN or download
+        - Build or tests
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened, and how can we reproduce it?
+      placeholder: Include the expected result and a minimal example.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Font version/file or commit, OS, app/browser and version, and viewport where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshot or additional context
+      description: Attach only material you have permission to share.

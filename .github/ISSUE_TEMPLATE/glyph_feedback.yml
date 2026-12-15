@@ -1,0 +1,33 @@
+name: Glyph or spacing feedback
+description: Report a specific outline, spacing, accent, or character-coverage issue
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: GridLine is experimental. Specific, reproducible feedback helps prioritize the visual review.
+  - type: input
+    id: glyph
+    attributes:
+      label: Character(s) and Unicode code point(s)
+      placeholder: e.g. Å (U+00C5), or AV spacing
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What should be reviewed?
+      description: Describe the outline, spacing, attachment or coverage concern and include sample text.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Font version and rendering environment
+      description: Include file/commit, application, OS, size, and any relevant OpenType features.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Visual evidence
+      description: Attach a screenshot or reference only if you have permission to share it.

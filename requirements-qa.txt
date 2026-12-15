@@ -1,0 +1,3 @@
+-r requirements-dev.txt
+# Isolated QA profile; this does not imply its checks all pass.
+fontbakery==1.1.0

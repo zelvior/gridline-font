@@ -1,0 +1,10 @@
+{
+  "uppercase": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  "lowercase": "abcdefghijklmnopqrstuvwxyz",
+  "numbers": "0123456789",
+  "punctuation_and_symbols": " .,;:…!?¡¿•◦∗*#/\\-_—()[]{}<>«»“”‘’‚„`^%‰$¢€£¥+−×÷=≈≠",
+  "special_uppercase": "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸŠŽ",
+  "special_lowercase": "àáâãäåæçèéêëìíîïñòóôõöøœùúûüýÿšžßβ",
+  "more_symbols_and_tech": "∞∫∑√Π∂ΔΩμπ≈≤≥±∓∝∅∇△⊕⊗⊙◇◊◆♥♠♣♦‰°CF™®©·|‖—†←↑→↓↔↕⌜⌝⌞⌟",
+  "brackets_and_others": "()[]{}‹›«»<>|¦†‡§¶®@&"
+}

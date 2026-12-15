@@ -1,0 +1,2 @@
+-r requirements-trace.txt
+uharfbuzz==0.52.0

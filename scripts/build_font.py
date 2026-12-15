@@ -86,10 +86,21 @@ def add_layout_features(font, glyph_names, paths, advances):
         "Yo": -70, "Ya": -60, "Ye": -70, "LT": -55, "LV": -60, "LW": -50,
         "LY": -75, "FA": -45, "PA": -55,
     }
+    # Include precomposed accented forms in the same classes as their base.
+    # A pair such as ÁV should space like AV in both NFC and NFD input.
+    bases = set("".join(kern_pairs))
+    kern_classes = {base: [] for base in bases}
+    for char, name in glyph_names.items():
+        decomposed = unicodedata.normalize("NFD", char)
+        if decomposed[0] in kern_classes and (
+                len(decomposed) == 1 or
+                all(unicodedata.category(mark).startswith("M") for mark in decomposed[1:])):
+            kern_classes[decomposed[0]].append(name)
+    for base in sorted(kern_classes):
+        lines.append(f"@K_{ord(base):04X} = [{' '.join(kern_classes[base])}];")
     lines.append("feature kern {")
     for pair, value in kern_pairs.items():
-        if all(char in glyph_names for char in pair):
-            lines.append(f"pos {glyph_names[pair[0]]} {glyph_names[pair[1]]} {value};")
+        lines.append(f"pos @K_{ord(pair[0]):04X} @K_{ord(pair[1]):04X} {value};")
     lines.append("} kern;")
     addOpenTypeFeaturesFromString(font.font, "\n".join(lines))
 

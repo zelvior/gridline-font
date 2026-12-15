@@ -9,12 +9,12 @@ and proportions still need visual review and refinement against the reference.
 
 The regular style includes **basic printable ASCII**, selected precomposed
 Latin accented letters and ligatures, card suits, and selected typographic,
-currency, mathematical, and arrow symbols. See
+currency, mathematical, arrow, and technical-bracket symbols. See
 [`sources/glyphs.json`](sources/glyphs.json) for the exact character set. The
 stylized A has no crossbar, and lowercase leans forward, as in the reference.
 
 There is basic OpenType positioning for nine combining marks and a small set of
-kerning pairs. Applications with OpenType shaping can place supported marks and
+kerning pairs, including supported precomposed accented variants. Applications with OpenType shaping can place supported marks and
 use the pair adjustments; there is also a basic fallback position for marks in
 simpler renderers. Stacked marks, full language coverage, comprehensive kerning,
 additional styles, and some specimen symbols are not yet implemented.

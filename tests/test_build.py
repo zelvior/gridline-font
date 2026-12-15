@@ -21,7 +21,8 @@ REQUIRED = set(string.ascii_letters + string.digits + string.punctuation + " ") 
     "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸŠŽ"
     "àáâãäåæçèéêëìíîïñòóôõöøœùúûüýÿšžß"
     "×÷±≠≈≤≥°€£¥¢←→↑↓↔∞∑√Δπµ…–—“”«»†‡§¶∫Π∂Ωμ∓∝∅∇⊕⊗⊙◇↕©®™•"
-    "♥♦◆♠♣‰′″\u0300\u0301\u0302\u0303\u0304\u0308\u030a\u030c\u0327"
+    "♥♦◆♠♣‰′″·‖△⌜⌝⌞⌟⌈⌉⌊⌋↖↗↘↙≡≃⋅∘β"
+    "\u0300\u0301\u0302\u0303\u0304\u0308\u030a\u030c\u0327"
 )
 
 
@@ -39,6 +40,8 @@ class BuildTests(unittest.TestCase):
 
     def test_formats_and_coverage(self):
         self.assertTrue(REQUIRED <= EXPECTED, REQUIRED - EXPECTED)
+        self.assertTrue(all(len(char) == 1 for char in SOURCE_CHARS))
+        self.assertNotIn(" ", SOURCE_CHARS)  # Space is created by the builder.
         for ext in ("ttf", "otf"):
             with self.subTest(ext=ext), TTFont(self.output / f"GridLine-Regular.{ext}") as font:
                 self.assertEqual(set(map(chr, font.getBestCmap())), EXPECTED)
@@ -85,6 +88,15 @@ class BuildTests(unittest.TestCase):
                 _, unkerned = shape("AV", {"kern": False})
                 self.assertEqual(sum(p.x_advance for p in unkerned) -
                                  sum(p.x_advance for p in kerned), 90)
+                # Accented forms inherit their base letter's kerning. Test both
+                # precomposed and decomposed inputs, as well as either side.
+                for text, adjustment in (("ÁV", 90), ("A\u0301V", 90),
+                                         ("Tö", 75), ("Ýa", 60)):
+                    with self.subTest(text=text):
+                        _, kerned = shape(text)
+                        _, unkerned = shape(text, {"kern": False})
+                        self.assertEqual(sum(p.x_advance for p in unkerned) -
+                                         sum(p.x_advance for p in kerned), adjustment)
                 # A decomposed accent should produce the same result as its NFC form.
                 nfc, _ = shape("Á")
                 nfd, _ = shape("A\u0301")

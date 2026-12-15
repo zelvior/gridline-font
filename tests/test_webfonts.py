@@ -99,9 +99,18 @@ class WebFontTests(unittest.TestCase):
         for sample in ("AV", "ÁV", "A\u0301V", "x\u0301\u0304", "Tö", "μ", "¡Hola! (2+3=5) …", "Tø ØV"):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(text, sample))
-        for sample in ("∞⊕", "♥♠♣♦", "−≠∓"):
+        for sample in ("∞⊕", "♥♠♣♦", "−≠∓", "≤≥≈≃≡⊕⊗⊙"):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(symbols, sample))
+
+    def test_variable_math_symbols_survive_subsetting(self):
+        symbols = self.site / 'GridLine-Variable-symbols.woff2'
+        for location in ({'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12},
+                         {'wdth': 87, 'slnt': -6}):
+            full = shape(self.variable, '≤≥≈≃≡⊕⊗⊙', location)
+            subset = shape(symbols, '≤≥≈≃≡⊕⊗⊙', location)
+            self.assertEqual([g[1:] for g in full], [g[1:] for g in subset])
+            self.assertEqual(len({g[1] for g in subset}), 1)
 
     def test_dotless_marks_survive_web_subsetting(self):
         text = self.site / 'GridLine-Regular-text.woff2'

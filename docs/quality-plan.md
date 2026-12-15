@@ -25,9 +25,9 @@ match. In particular, its plain A and accented A have different crossbars.
 - Capital A is aligned to the common cap height. Slashed Ø/ø derive from the
   finished O/o shapes, with matching kerning classes and tested open counters;
   this deliberately resolves inconsistencies in the reference's separate traces.
-- Selected punctuation, paired brackets and arithmetic symbols have editable
-  vector refinements. Their baselines, mirrored dimensions, dash hierarchy and
-  math-sign widths are regression-tested. They are interpretations, not original
+- Selected punctuation, paired brackets, comparison signs and circled arithmetic
+  symbols have editable vector refinements. Their baselines, mirrored dimensions,
+  dash hierarchy, math-sign widths and circled counters are regression-tested. They are interpretations, not original
   vector artwork, and the remaining symbols still need individual review.
 - The larger Windows descent accommodates stacked below-marks on descenders,
   which extend beyond the glyph extrema inspected by FontBakery. It triggers a

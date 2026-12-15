@@ -170,6 +170,36 @@ class BuildTests(unittest.TestCase):
                 self.assertLess(font['hmtx'][cmap[ord('-')]][0], font['hmtx'][cmap[ord('–')]][0])
                 self.assertLess(font['hmtx'][cmap[ord('–')]][0], font['hmtx'][cmap[ord('—')]][0])
 
+    def test_math_relation_geometry_and_circled_counters(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        for left, right in (("<", ">"), ("≤", "≥")):
+            source = SOURCE_DATA['glyphs']
+            self.assertEqual([[[560 - x, y] for x, y in path]
+                              for path in source[left]['polygons']], source[right]['polygons'])
+        expected = {"<": (105, 505), ">": (105, 505),
+                    "≤": (80, 535), "≥": (80, 535),
+                    "≈": (155, 460), "≃": (155, 460), "≡": (120, 490),
+                    "⊕": (50, 570), "⊗": (50, 570), "⊙": (50, 570)}
+        for ext in ("ttf", "otf"):
+            with self.subTest(ext=ext), TTFont(self.output / f"GridLine-Regular.{ext}") as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char, vertical in expected.items():
+                    name = cmap[ord(char)]
+                    pen = BoundsPen(gs)
+                    gs[name].draw(pen)
+                    self.assertEqual(pen.bounds, (70, vertical[0], 590, vertical[1]), char)
+                    self.assertEqual(font['hmtx'][name][0], 660, char)
+                # The ring and center must be ink, with an open counter between
+                # them; otherwise a circled operator becomes a filled disk.
+                for char in '⊕⊗⊙':
+                    for point, filled in (((330, 310), True), ((330, 180), False),
+                                          ((330, 70), True), ((330, 0), False)):
+                        pen = PointInsidePen(gs, point)
+                        gs[cmap[ord(char)]].draw(pen)
+                        self.assertEqual(pen.getResult(), filled, (char, point))
+
     def test_reference_tracing_is_repeatable(self):
         # Trace in a temporary copy: regeneration must not overwrite work in the repo.
         with tempfile.TemporaryDirectory() as temp:

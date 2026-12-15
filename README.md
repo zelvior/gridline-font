@@ -1,2 +1,77 @@
-# gridline-font
-(under development)
+# GridLine
+
+GridLine is a work-in-progress geometric, tech-inspired display font based on the
+[provided specimen](docs/specimen-reference.png). This first pass is an editable
+interpretation, **not an exact trace or finished match**. The outlines, spacing,
+and proportions still need visual review and refinement against the reference.
+
+## Current coverage
+
+The regular style includes **basic printable ASCII**, selected precomposed
+Latin accented letters and ligatures, card suits, and selected typographic,
+currency, mathematical, and arrow symbols. See
+[`sources/glyphs.json`](sources/glyphs.json) for the exact character set. The
+stylized A has no crossbar, and lowercase leans forward, as in the reference.
+
+There is basic OpenType positioning for nine combining marks and a small set of
+kerning pairs. Applications with OpenType shaping can place supported marks and
+use the pair adjustments; there is also a basic fallback position for marks in
+simpler renderers. Stacked marks, full language coverage, comprehensive kerning,
+additional styles, and some specimen symbols are not yet implemented.
+Unsupported characters may fall back to another font or display a missing-glyph
+box. This is not yet a complete release of the full specimen.
+
+## Source and local build
+
+The editable source is [`sources/glyphs.json`](sources/glyphs.json): each glyph
+is a list of polylines in font units; a few filled symbols use polygon outlines.
+The builder strokes and unions those paths, slants lowercase characters, and
+creates TrueType outlines and CFF OpenType outlines with FontTools. The basic
+kerning and mark positioning rules live in `scripts/build_font.py`. This is
+an initial construction method, not a final design constraint; some glyphs may
+need individually drawn outlines to match the reference more closely.
+
+Requires Python 3.11 or later:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+python scripts/build_font.py --version 0.1.0
+```
+
+The output files are `build/GridLine-Regular.ttf` and
+`build/GridLine-Regular.otf`. The build directory is intentionally untracked.
+The build defaults to version `0.1.0` and deterministic timestamps; set
+`SOURCE_DATE_EPOCH` to use a different reproducible timestamp. Version strings
+must be numeric `major.minor.patch`, without a `v` prefix. For building without
+running tests, `requirements.txt` contains only the build dependencies.
+
+### Preview
+
+After building, run `python -m http.server 8000` from the repository root and
+open `http://localhost:8000/docs/preview.html`. The page shows the built font,
+a text input, and the mapped characters. When running a remote development
+environment, use its forwarded port URL instead of localhost. Stop the server with
+Ctrl+C when finished.
+
+## GitHub Actions and releases
+
+The build workflow runs on pushes and pull requests, tests both formats, and
+uploads development fonts as a workflow artifact. It does **not** create a tag
+or publish a release.
+
+To publish, run **Release font** from the Actions tab on the desired branch or
+commit and enter a new version such as `0.1.0`. It tests and builds the font,
+then creates tag `v0.1.0` at the selected commit and a GitHub Release with the
+consistently named TTF, OTF, and license attached. It refuses to reuse an
+existing tag. The workflow needs `contents: write` and the repository's Actions
+settings and tag protection rules must allow release creation. Run it only for
+commits you intend to release; a release contains the current incomplete font.
+
+## License
+
+This repository currently uses [GPL-3.0](LICENSE). No font-specific license or
+font exception has been chosen yet; decide on the intended licensing before
+publishing or distributing the font broadly.

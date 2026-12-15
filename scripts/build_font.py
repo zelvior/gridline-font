@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Build GridLine's initial geometric outlines into TrueType and CFF OpenType."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import unicodedata
+
+import pathops
+from fontTools.agl import UV2AGL
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.pens.transformPen import TransformPen
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "sources" / "glyphs.json"
+
+
+def outline(shape, width, clockwise):
+    """Stroke individual polylines, then union them into clean closed contours."""
+    paths = []
+    strokes = shape.get("strokes", []) if isinstance(shape, dict) else shape
+    polygons = shape.get("polygons", []) if isinstance(shape, dict) else []
+    for points in strokes:
+        path = pathops.Path()
+        path.moveTo(*points[0])
+        for point in points[1:]:
+            path.lineTo(*point)
+        path.stroke(width, pathops.LineCap.BUTT_CAP, pathops.LineJoin.MITER_JOIN, 4)
+        paths.append(path)
+    for points in polygons:
+        path = pathops.Path()
+        path.moveTo(*points[0])
+        for point in points[1:]:
+            path.lineTo(*point)
+        path.close()
+        paths.append(path)
+    result = pathops.Path()
+    if paths:
+        pathops.union(paths, result.getPen(), clockwise=clockwise)
+    return result
+
+def add_layout_features(font, glyph_names, paths, advances):
+    """Add a small, reviewable kern set and attachment for supported accents."""
+    above_marks = "\u0300\u0301\u0302\u0303\u0304\u0308\u030a\u030c"
+    below_marks = "\u0327"
+    lines = []
+    for marks, group in ((above_marks, "TOP"), (below_marks, "BOTTOM")):
+        for char in marks:
+            if char in glyph_names:
+                # Marks default over the previous glyph in basic renderers; GPOS
+                # moves that anchor to the correct position in shaping engines.
+                anchor_y = 0 if group == "BOTTOM" else 750
+                lines.append(f"markClass {glyph_names[char]} <anchor -350 {anchor_y}> @{group};")
+    # Substitution preserves the drawn design for supported precomposed letters.
+    substitutions = []
+    for char, target in glyph_names.items():
+        decomposed = unicodedata.normalize("NFD", char)
+        if len(decomposed) == 2 and all(c in glyph_names for c in decomposed):
+            base, accent = (glyph_names[c] for c in decomposed)
+            substitutions.append(f"sub {base} {accent} by {target};")
+    if substitutions:
+        lines.extend(["feature ccmp {", *substitutions, "} ccmp;"])
+    lines.append("feature mark {")
+    for char, name in glyph_names.items():
+        if not unicodedata.category(char).startswith("L"):
+            continue
+        bounds = paths[name].bounds
+        if not bounds:
+            continue
+        # The anchor is just above the glyph. Italic transformation is accounted for.
+        top = round(bounds[3] + 60)
+        center = advances[name] // 2
+        lines.append(f"pos base {name} <anchor {center} {top}> mark @TOP "
+                     f"<anchor {center} 0> mark @BOTTOM;")
+    lines.append("} mark;")
+    # Manual pairs are intentionally conservative until a full spacing review.
+    kern_pairs = {
+        "AV": -90, "AW": -75, "AY": -90, "VA": -90, "WA": -75, "YA": -90,
+        "AT": -60, "TA": -60, "To": -75, "Ta": -60, "Te": -75, "Tr": -45,
+        "Vo": -55, "Va": -45, "Ve": -55, "Wo": -40, "Wa": -35,
+        "Yo": -70, "Ya": -60, "Ye": -70, "LT": -55, "LV": -60, "LW": -50,
+        "LY": -75, "FA": -45, "PA": -55,
+    }
+    lines.append("feature kern {")
+    for pair, value in kern_pairs.items():
+        if all(char in glyph_names for char in pair):
+            lines.append(f"pos {glyph_names[pair[0]]} {glyph_names[pair[1]]} {value};")
+    lines.append("} kern;")
+    addOpenTypeFeaturesFromString(font.font, "\n".join(lines))
+
+
+def build(data, output, version, is_ttf):
+    chars = data["glyphs"]
+    glyph_names = {c: UV2AGL.get(ord(c), f"uni{ord(c):04X}") for c in chars}
+    if len(set(glyph_names.values())) != len(glyph_names):
+        raise ValueError("Source contains duplicate glyph names")
+    name_to_char = {name: char for char, name in glyph_names.items()}
+    glyph_order = [".notdef", "space"] + list(glyph_names.values())
+    advances = {name: data["advanceWidth"] for name in glyph_order}
+    advances["space"] = 350
+    advances["I"] = 560
+    for char, name in glyph_names.items():
+        if unicodedata.category(char).startswith("M"):
+            advances[name] = 0
+    outlines = {".notdef": [[[100, 0], [100, 700], [460, 700], [460, 0], [100, 0]],
+                            [[100, 0], [460, 700]], [[100, 700], [460, 0]]],
+                "space": []}
+    outlines.update({glyph_names[c]: strokes for c, strokes in chars.items()})
+    paths = {name: outline(strokes, data["strokeWidth"], clockwise=is_ttf)
+             for name, strokes in outlines.items()}
+    font = FontBuilder(data["unitsPerEm"], isTTF=is_ttf)
+    font.setupGlyphOrder(glyph_order)
+    font.setupCharacterMap({32: "space", **{ord(c): n for c, n in glyph_names.items()}})
+    metrics = {}
+    glyphs = {}
+    for name in glyph_order:
+        pen = TTGlyphPen(None) if is_ttf else T2CharStringPen(advances[name], None)
+        # The specimen's lowercase leans forward; keep capitals upright.
+        char = name_to_char.get(name, "")
+        if char and unicodedata.category(char).startswith("M"):
+            transform = (1, 0, 0, 1, -350, 0 if char == "\u0327" else 750)
+        elif char.islower():
+            transform = (1, 0, 0.13, 1, 25, 0)
+        else:
+            transform = (1, 0, 0, 1, 70, 0)
+        paths[name].draw(TransformPen(pen, transform))
+        glyphs[name] = pen.glyph() if is_ttf else pen.getCharString()
+        bounds_pen = BoundsPen(None)
+        paths[name].draw(TransformPen(bounds_pen, transform))
+        bounds = bounds_pen.bounds
+        metrics[name] = (advances[name], round(bounds[0]) if bounds else 0)
+    if is_ttf:
+        font.setupGlyf(glyphs)
+    else:
+        font.setupCFF("GridLine-Regular", {
+            "FullName": "GridLine Regular", "FamilyName": "GridLine", "Weight": "Regular",
+            "version": version,
+        }, glyphs, {})
+    font.setupHorizontalMetrics(metrics)
+    font.setupHorizontalHeader(ascent=1200, descent=-300)
+    font.setupNameTable({
+        "familyName": "GridLine", "styleName": "Regular",
+        "uniqueFontIdentifier": f"GridLine Regular {version}",
+        "fullName": "GridLine Regular", "psName": "GridLine-Regular",
+        "version": f"Version {version}",
+    })
+    font.setupOS2(sTypoAscender=1200, sTypoDescender=-300, sTypoLineGap=0,
+                  usWinAscent=1200, usWinDescent=300, sxHeight=0, sCapHeight=700)
+    font.setupPost()
+    # FontTools honors SOURCE_DATE_EPOCH for reproducible created/modified timestamps.
+    font.setupMaxp()
+    add_layout_features(font, glyph_names, paths, advances)
+    font.save(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", default="0.1.0", help="numeric release version (major.minor.patch)")
+    parser.add_argument("--output", type=Path, default=ROOT / "build")
+    args = parser.parse_args()
+    if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", args.version):
+        parser.error("version must be major.minor.patch, without a v prefix or leading zeroes")
+    os.environ.setdefault("SOURCE_DATE_EPOCH", "0")
+    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+    args.output.mkdir(parents=True, exist_ok=True)
+    for extension, is_ttf in (("ttf", True), ("otf", False)):
+        output = args.output / f"GridLine-Regular.{extension}"
+        build(data, output, args.version, is_ttf)
+        print(f"Built {output}")
+
+
+if __name__ == "__main__":
+    main()

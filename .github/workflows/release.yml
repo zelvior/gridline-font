@@ -1,0 +1,47 @@
+name: Release font
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version as major.minor.patch (for example, 0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Build release fonts
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python scripts/build_font.py --version "$VERSION"
+      - name: Create tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          existing="$(git ls-remote --tags origin "refs/tags/$tag")"
+          if [[ -n "$existing" ]]; then
+            echo "Tag $tag already exists; choose a new version." >&2
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" \
+            --title "GridLine $tag" \
+            --notes "Work-in-progress font with basic ASCII, selected accented letters and symbols, basic combining-mark placement, and initial kerning pairs. Coverage and spacing are not yet complete. See README for details and licensing." \
+            build/GridLine-Regular.ttf build/GridLine-Regular.otf LICENSE

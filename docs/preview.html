@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GridLine — font preview</title>
+  <style>
+    @font-face { font-family: GridLine; src: url('../build/GridLine-Regular.ttf') format('truetype'); }
+    :root { color-scheme: dark; font-family: Arial, sans-serif; background: #070b09; color: #edf8f0; }
+    body { max-width: 1200px; margin: auto; padding: 32px 24px 64px; }
+    header { border-bottom: 1px solid #25ee79; padding-bottom: 20px; }
+    .eyebrow, label, h2 { color: #25ee79; text-transform: uppercase; font-size: 13px; letter-spacing: .12em; font-weight: bold; }
+    h1 { font: 58px GridLine, sans-serif; margin: 12px 0 8px; }
+    p { color: #aab9ae; line-height: 1.5; }
+    .panel { border: 1px solid #246347; border-radius: 12px; padding: 24px; margin-top: 20px; }
+    .font { font-family: GridLine, sans-serif; }
+    .sample { font-size: clamp(22px, 3.5vw, 38px); line-height: 1.8; overflow-wrap: anywhere; }
+    textarea { box-sizing: border-box; display: block; width: 100%; height: 130px; margin-top: 16px; padding: 16px; color: white; background: #0d1711; border: 1px solid #3c7050; border-radius: 6px; font: 32px GridLine, sans-serif; resize: vertical; }
+    #status { color: #f0b967; }
+    #coverage { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
+    .glyph { display: flex; min-height: 82px; flex-direction: column; justify-content: center; align-items: center; background: #101a14; border: 1px solid #263c2d; border-radius: 5px; }
+    .glyph span { font: 30px GridLine, sans-serif; }
+    .glyph small { color: #8aa492; font: 10px monospace; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Type study / work in progress</div>
+    <h1>GridLine</h1>
+    <p>An early interpretation of the reference specimen. Shapes and spacing are still being refined.</p>
+    <p id="status">Loading the local font and character list…</p>
+  </header>
+  <section class="panel">
+    <h2>Letterforms</h2>
+    <div class="font sample">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789</div>
+  </section>
+  <section class="panel">
+    <label for="try">Try your own text</label>
+    <textarea id="try" spellcheck="false">THE FUTURE IS GRIDLINE
+Gridline 0123456789</textarea>
+    <p>Unsupported characters may be supplied by a fallback font. Combining marks and kerning depend on your browser's text shaping.</p>
+  </section>
+  <section class="panel">
+    <h2>Character coverage</h2>
+    <p>The list comes from the editable source. Combining marks are shown with an A for visibility.</p>
+    <div id="coverage"></div>
+  </section>
+  <script>
+    (async () => {
+      const status = document.getElementById('status');
+      try {
+        const response = await fetch('../sources/glyphs.json');
+        if (!response.ok) throw new Error('Could not load glyph source');
+        const source = await response.json();
+        const loaded = await document.fonts.load('32px GridLine');
+        if (!loaded.length) throw new Error('Could not load the built font');
+        const coverage = document.getElementById('coverage');
+        for (const char of Object.keys(source.glyphs)) {
+          const cell = document.createElement('div');
+          cell.className = 'glyph';
+          const glyph = document.createElement('span');
+          glyph.textContent = /\p{Mark}/u.test(char) ? 'A' + char : char;
+          const code = document.createElement('small');
+          code.textContent = 'U+' + char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+          cell.append(glyph, code);
+          coverage.append(cell);
+        }
+        status.textContent = `${Object.keys(source.glyphs).length + 1} mapped characters, including space.`;
+        status.style.color = '#25ee79';
+      } catch (error) {
+        status.textContent = 'Preview unavailable. Build the font, then serve the repository over HTTP (see README). ' + error.message;
+      }
+    })();
+  </script>
+</body>
+</html>

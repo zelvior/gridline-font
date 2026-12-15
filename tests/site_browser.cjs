@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
   try {
     browser = await chromium.launch({executablePath, args:['--no-sandbox'], headless:true});
     fs.mkdirSync(path.join(root, 'build/site-screenshots'), {recursive:true});
-    for (const [label, viewport] of [['desktop', {width:1440,height:900}], ['mobile', {width:390,height:844}]]) {
+    for (const [label, viewport] of [['desktop', {width:1440,height:900}], ['tablet', {width:768,height:1024}], ['mobile', {width:390,height:844}], ['narrow', {width:320,height:720}]]) {
       const page = await browser.newPage({viewport, deviceScaleFactor:1});
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -70,6 +70,23 @@ const server = http.createServer((req, res) => {
       });
       assert(headline.left >= headline.heroLeft && headline.right <= headline.heroRight + 1,
              `${label}: headline is clipped ${JSON.stringify(headline)}`);
+      const initialTester = await page.locator('#type-input').evaluate(el => ({
+        clientHeight: el.clientHeight, scrollHeight: el.scrollHeight,
+        fontSize: parseFloat(getComputedStyle(el).fontSize)
+      }));
+      assert(initialTester.scrollHeight <= initialTester.clientHeight + 1,
+             `${label}: initial sample is clipped ${JSON.stringify(initialTester)}`);
+      assert.equal(initialTester.fontSize, viewport.width <= 650 ? 38 : 64);
+      assert.equal((await page.locator('#character-count').textContent()).trim(), '28 / 200');
+      await page.locator('#type-input').fill('Long text '.repeat(20));
+      assert.equal((await page.locator('#character-count').textContent()).trim(), '200 / 200');
+      const longTester = await page.locator('#type-input').evaluate(el => ({
+        height: el.getBoundingClientRect().height, scrollHeight: el.scrollHeight
+      }));
+      assert(longTester.height <= viewport.height * 0.65 + 3,
+             `${label}: tester grows past its viewport cap ${JSON.stringify(longTester)}`);
+      await page.locator('#reset-test').click();
+      assert.equal((await page.locator('#character-count').textContent()).trim(), '28 / 200');
       const download = await page.request.get(origin + '/gridline-font/downloads/GridLine-Family.zip');
       assert.equal(download.status(), 200);
       assert.match(download.headers()['content-type'], /application\/zip/);
@@ -100,6 +117,26 @@ const server = http.createServer((req, res) => {
       console.log(`${label}: font loading, layout, controls and navigation passed`);
       await page.close();
     }
+    // The page must remain usable when web fonts are blocked or unavailable.
+    const fallback = await browser.newPage({viewport:{width:320,height:720}});
+    await fallback.route('**/*.woff2', route => route.abort());
+    await fallback.goto(origin + '/gridline-font/', {waitUntil:'networkidle'});
+    const fallbackLayout = await fallback.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      tester: document.querySelector('#type-input').getBoundingClientRect().width
+    }));
+    assert(fallbackLayout.overflow <= 0 && fallbackLayout.tester > 0,
+           `font fallback layout: ${JSON.stringify(fallbackLayout)}`);
+    await fallback.locator('#type-input').fill('Fallback remains usable');
+    assert.equal((await fallback.locator('#character-count').textContent()).trim(), '23 / 200');
+    await fallback.emulateMedia({forcedColors:'active', reducedMotion:'reduce'});
+    const highContrast = await fallback.locator('.outline').first().evaluate(el => ({
+      color: getComputedStyle(el).color,
+      stroke: getComputedStyle(el).webkitTextStrokeWidth
+    }));
+    assert.notEqual(highContrast.color, 'rgba(0, 0, 0, 0)', 'outline heading must remain visible in forced colors');
+    assert.equal(highContrast.stroke, '0px');
+    await fallback.close();
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

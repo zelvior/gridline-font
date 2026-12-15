@@ -171,6 +171,21 @@ def main():
     for char, refinement in refinements.items():
         previous = glyphs[char]
         glyphs[char] = {**previous, **refinement} if isinstance(previous, dict) else refinement
+    # Keep these currency symbols in step with their related capital forms.
+    # The editable bars are applied above; final base contours are borrowed only
+    # after all refinements, so future S/C edits cannot leave them behind.
+    for char, base in (("$", "S"), ("€", "C")):
+        glyphs[char] = {**glyphs[char], "contours": glyphs[base]["contours"]}
+    # Build R from the final P and Q from the final O, applying each
+    # editable leg/tail after the shared outlines have been refined.
+    for char, base in (("R", "P"), ("Q", "O")):
+        glyphs[char] = {**glyphs[char], "contours": glyphs[base]["contours"]}
+    # The h shoulder follows n; its separately editable ascender is unioned at build time.
+    glyphs["h"] = {**glyphs["h"], "contours": glyphs["n"]["contours"]}
+    # Related lowercase bowls share o's final contour geometry. The stem and
+    # descender polygons above remain independent editable refinements.
+    for char in "bdpqg":
+        glyphs[char] = {**glyphs[char], "contours": glyphs["o"]["contours"]}
     # Slashed O is not canonically decomposable. Build it from the final O/o
     # contours, after refinements and after the diacritics-panel tracing, so
     # related letters keep matching proportions and base shapes on retrace.

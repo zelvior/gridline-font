@@ -26,10 +26,11 @@ currency, mathematical, arrow, and technical-bracket symbols. The manually
 transcribed [specimen coverage checklist](sources/specimen-coverage.json) is
 checked in both built formats; ambiguous marks in the image may have other
 interpretations. See [`sources/glyphs.json`](sources/glyphs.json) for the
-editable characters, plus ordinary space and non-breaking space. The
-plain A has no crossbar, and the plain lowercase leans forward. The specimen's
-diacritics panel draws some forms differently (for example, accented A has a
-crossbar); those differences are preserved in the traces.
+editable characters, plus ordinary space and non-breaking space. The plain
+lowercase leans forward. The reference draws plain and accented A differently;
+the current font deliberately gives A a crossbar and builds accented forms
+from the refined base and shared marks. These interpretations are not an exact
+reproduction of the specimen.
 
 There is OpenType positioning for nine combining marks, including basic
 mark-to-mark stacking, and a set of kerning pairs covering supported
@@ -117,10 +118,10 @@ the semantic release version after the semicolon. For building
 without running tests, `requirements.txt` contains only the build dependencies.
 
 The trace can be regenerated with `python scripts/trace_reference.py` after
-installing `requirements-trace.txt`. **Regenerating overwrites edits to the
-alphabet, digits, traced diacritics, punctuation, and technical symbols**, as
-well as the bases of other accented forms. The traced contours are committed in
-the source, so ordinary builds do not need OpenCV.
+installing `requirements-trace.txt`. **Regenerating overwrites direct edits to
+traced outlines**; corrections stored in `sources/refinements.json` are reapplied,
+and documented related contours are synchronized. The traced contours are
+committed in the source, so ordinary builds do not need OpenCV.
 
 ### Preview
 

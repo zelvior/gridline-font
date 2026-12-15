@@ -1,4 +1,6 @@
 import io
+import itertools
+import string
 import math
 from pathlib import Path
 import subprocess
@@ -151,7 +153,7 @@ class FamilyTests(unittest.TestCase):
         self.assertLess(font['hmtx'][cmap[ord('I')]][0], 400)
         # For these variants the initial contours must be the exact base
         # translated horizontally, not separately traced substitute letters.
-        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë")):
+        for plain, accented in (("A", "Á"), ("a", "á"), ("c", "ç"), ("C", "Ç"), ("e", "ë"), ("n", "ñ"), ("u", "ü"), ("y", "ý"), ("z", "ž"), ("o", "ö"), ("o", "ó"), ("O", "Ö"), ("O", "Ó"), ("Z", "Ž"), ("Y", "Ý"), ("Y", "Ÿ")):
             base = glyf[cmap[ord(plain)]]
             variant = glyf[cmap[ord(accented)]]
             count = len(base.coordinates)
@@ -162,6 +164,397 @@ class FamilyTests(unittest.TestCase):
         for accented in "íìîï":
             # Accents replace rather than duplicate the dot on lowercase i.
             self.assertEqual(glyf[cmap[ord(accented)]].numberOfContours, 3 if accented == "ï" else 2, accented)
+
+    def test_reviewed_letters_across_styles(self):
+        for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
+                                    (125, 0, 'Expanded'), (100, -12, 'Italic'),
+                                    (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic')):
+            with self.subTest(style=style):
+                path = self.out / f'GridLine-{style}.ttf'
+                self.assertEqual(shape(path, 'AG The future is looking sharp.'),
+                                 shape(self.out / 'GridLine-Variable.ttf',
+                                       'AG The future is looking sharp.',
+                                       variations={'wdth': width, 'slnt': slant}))
+                with TTFont(path) as font:
+                    cmap = font.getBestCmap()
+                    for char in 'Aij':
+                        self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, 2, char)
+
+    def test_b_counters_across_family_and_variable_instances(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic'))
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f'GridLine-{style}.{ext}') as font:
+                    gs, cmap = font.getGlyphSet(), font.getBestCmap()
+                    for char in 'BΒ':
+                        for (x, y), filled in (((250, 460), False), ((250, 180), False),
+                                               ((250, 310), True)):
+                            point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                            pen = PointInsidePen(gs, point)
+                            gs[cmap[ord(char)]].draw(pen)
+                            self.assertEqual(pen.getResult(), filled, (char, point))
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', 'BΒβ ×∝'),
+                             shape(self.out / 'GridLine-Variable.ttf', 'BΒβ ×∝',
+                                   variations={'wdth': width, 'slnt': slant}))
+        variable = TTFont(self.out / 'GridLine-Variable.ttf')
+        for width, slant in ((87, -6), (110, -3)):
+            gs = variable.getGlyphSet(location={'wdth': width, 'slnt': slant})
+            for char in 'BΒ':
+                for (x, y), filled in (((250, 460), False), ((250, 180), False),
+                                       ((250, 310), True)):
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[variable.getBestCmap()[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), filled, (width, slant, char, point))
+
+    def test_djlz_geometry_and_family_instances(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'),
+                  (125, -12, 'ExpandedItalic'))
+        variable = self.out / 'GridLine-Variable.ttf'
+        # Points are in the normalized Regular outline coordinates. Verify an
+        # open D counter, unbroken stems and flat baseline bars, and Z diagonal.
+        points = {'D': [((100, 310), True), ((320, 310), False)],
+                  'J': [((90, 45), True), ((90, 200), False), ((620, 300), True)],
+                  'L': [((100, 310), True), ((350, 45), True), ((350, 200), False)],
+                  'Z': [((350, 310), True), ((120, 310), False), ((350, 45), True)]}
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                path = self.out / f'GridLine-{style}.{ext}'
+                with self.subTest(style=style, ext=ext), TTFont(path) as font:
+                    gs, cmap = font.getGlyphSet(), font.getBestCmap()
+                    for char, tests in points.items():
+                        bounds = BoundsPen(gs)
+                        gs[cmap[ord(char)]].draw(bounds)
+                        self.assertEqual((bounds.bounds[1], bounds.bounds[3]), (0, 620), char)
+                        for (x, y), ink in tests:
+                            transformed = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                            pen = PointInsidePen(gs, transformed)
+                            gs[cmap[ord(char)]].draw(pen)
+                            self.assertEqual(pen.getResult(), ink, (char, transformed))
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', 'D J L Z Ž'),
+                             shape(variable, 'D J L Z Ž', variations={'wdth': width, 'slnt': slant}))
+        # Intermediate instances must retain the same counter and stroke topology.
+        with TTFont(variable) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                gs = font.getGlyphSet(location={'wdth': width, 'slnt': slant})
+                for char, tests in points.items():
+                    for (x, y), ink in tests:
+                        point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                        pen = PointInsidePen(gs, point)
+                        gs[font.getBestCmap()[ord(char)]].draw(pen)
+                        self.assertEqual(pen.getResult(), ink, (char, point))
+
+    def test_diagonal_capitals_and_interpolated_geometry(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        # Regular outline coordinates after sidebearing normalization. These
+        # probes avoid edges and expose broken joins, collapsed arms and bowls.
+        points = {
+            'K': [((100, 310), True), ((500, 310), False)],
+            'M': [((100, 310), True), ((369, 200), True), ((369, 450), False)],
+            'V': [((414, 100), True), ((414, 450), False)],
+            'W': [((499, 500), True), ((499, 250), False), ((310, 70), True)],
+            'X': [((414, 310), True), ((414, 550), False)],
+            'Y': [((414, 100), True), ((414, 550), False)],
+        }
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'),
+                  (125, -12, 'ExpandedItalic'))
+        variable = self.out / 'GridLine-Variable.ttf'
+
+        def check_glyphs(font, width, slant, location=None):
+            gs = font.getGlyphSet(location=location)
+            cmap = font.getBestCmap()
+            for char, tests in points.items():
+                glyph = gs[cmap[ord(char)]]
+                bounds = BoundsPen(gs)
+                glyph.draw(bounds)
+                self.assertEqual((bounds.bounds[1], bounds.bounds[3]), (0, 620), char)
+                for (x, y), ink in tests:
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    glyph.draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point, width, slant))
+
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f'GridLine-{style}.{ext}') as font:
+                    check_glyphs(font, width, slant)
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', 'KMVWXY ÝŸ'),
+                             shape(variable, 'KMVWXY ÝŸ', variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                check_glyphs(font, width, slant, {'wdth': width, 'slnt': slant})
+
+    def test_refined_lowercase_across_family(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        # Probe in editable source coordinates: enclosed counters, open bowls,
+        # stem joins, the diagonal, and the descender must survive transforms.
+        tests = {
+            'a': (65, [((240, 150), False), ((100, 140), True), ((350, 50), True)]),
+            'c': (65, [((100, 250), True), ((250, 250), False), ((250, 45), True)]),
+            'e': (65, [((250, 350), False), ((250, 250), True), ((450, 150), False)]),
+            'h': (65, [((100, 580), True), ((250, 250), False), ((400, 200), True)]),
+            'm': (35, [((75, 200), True), ((200, 200), False), ((290, 200), True),
+                       ((405, 200), False), ((500, 200), True)]),
+            'n': (65, [((100, 200), True), ((260, 200), False), ((420, 200), True)]),
+            'r': (65, [((100, 200), True), ((300, 200), False), ((300, 450), True)]),
+            'u': (65, [((100, 300), True), ((250, 300), False), ((250, 45), True)]),
+            'y': (70, [((270, 100), True), ((100, 250), False), ((200, -170), True)]),
+            'z': (65, [((270, 250), True), ((100, 250), False), ((270, 40), True)]),
+        }
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'),
+                  (125, -12, 'ExpandedItalic'))
+        variable = self.out / 'GridLine-Variable.ttf'
+
+        def check(font, width, slant, location=None):
+            gs = font.getGlyphSet(location=location)
+            for char, (min_x, probes) in tests.items():
+                glyph = gs[font.getBestCmap()[ord(char)]]
+                bounds = BoundsPen(gs)
+                glyph.draw(bounds)
+                self.assertEqual((bounds.bounds[1], bounds.bounds[3]),
+                                 (-220 if char == 'y' else 0, 620 if char == 'h' else 500), char)
+                for (x, y), ink in probes:
+                    normalized_x = 70 + (x - min_x) * 1.3
+                    point = (normalized_x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    glyph.draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point, width, slant))
+
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f'GridLine-{style}.{ext}') as font:
+                    check(font, width, slant)
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', 'acehmnruyz áçéñüýÿž'),
+                             shape(variable, 'acehmnruyz áçéñüýÿž',
+                                   variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                check(font, width, slant, {'wdth': width, 'slnt': slant})
+
+    def test_ascii_pairs_do_not_have_ink_collisions(self):
+        # Check actual outlines at shaped positions, rather than only bounding
+        # boxes. This detects hard collisions but is not an optical kerning audit.
+        import pathops
+
+        chars = string.ascii_letters + string.digits + ".,!?;:'\""
+        styles = [(self.out / f'GridLine-{s}.ttf', None) for s in STYLES]
+        styles += [(self.out / 'GridLine-Variable.ttf', {'wdth': 87, 'slnt': -6}),
+                   (self.out / 'GridLine-Variable.ttf', {'wdth': 110, 'slnt': -3})]
+        for path, location in styles:
+            data = path.read_bytes()
+            with self.subTest(font=path.name, location=location), TTFont(io.BytesIO(data)) as font:
+                gs, cmap = font.getGlyphSet(location=location), font.getBestCmap()
+                outlines = {}
+                for char in chars:
+                    outline = pathops.Path()
+                    gs[cmap[ord(char)]].draw(outline.getPen())
+                    outlines[char] = outline
+                hb_font = hb.Font(hb.Face(data))
+                if location:
+                    hb_font.set_variations(location)
+                for left, right in itertools.product(chars, repeat=2):
+                    first, second = outlines[left], outlines[right]
+                    _, y0, x1, y1 = first.bounds
+                    next_x0, next_y0, _, next_y1 = second.bounds
+                    if y1 <= next_y0 or next_y1 <= y0:
+                        continue
+                    buf = hb.Buffer()
+                    buf.add_str(left + right)
+                    buf.guess_segment_properties()
+                    hb.shape(hb_font, buf)
+                    self.assertEqual(len(buf.glyph_positions), 2, left + right)
+                    p, q = buf.glyph_positions
+                    shift = p.x_advance + q.x_offset - p.x_offset
+                    if x1 <= shift + next_x0:
+                        continue
+                    overlap = pathops.op(first, second.transform(translateX=shift),
+                                         pathops.PathOp.INTERSECTION)
+                    self.assertLessEqual(abs(overlap.area), 1, (path.name, location, left + right))
+
+    def test_refined_mathematical_symbols_across_family(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        # Source-space points are comfortably inside/outside ink, including
+        # both infinity loops and both sides of the slashed empty-set counter.
+        tests = {
+            '∞': (-3, (152, 458), [((105, 305), False), ((455, 305), False),
+                                   ((280, 305), True), ((40, 305), True)]),
+            '∅': (60, (0, 620), [((150, 350), False), ((370, 280), False),
+                                ((260, 310), True)]),
+            '∑': (90, (-140, 620), [((250, 580), True), ((250, -100), True),
+                                    ((290, 240), True), ((430, 240), False)]),
+            '√': (30, (-120, 620), [((450, 580), True), ((200, 0), True), ((300, 300), True)]),
+            '∫': (90, (-260, 700), [((210, 250), True), ((120, -220), True),
+                                    ((350, 640), True), ((320, 250), False)]),
+        }
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'),
+                  (125, -12, 'ExpandedItalic'))
+        variable = self.out / 'GridLine-Variable.ttf'
+
+        def check(font, width, slant, location=None):
+            gs, cmap = font.getGlyphSet(location=location), font.getBestCmap()
+            for char, (min_x, vertical, probes) in tests.items():
+                glyph = gs[cmap[ord(char)]]
+                bounds = BoundsPen(gs)
+                glyph.draw(bounds)
+                self.assertEqual((bounds.bounds[1], bounds.bounds[3]), vertical, char)
+                for (x, y), ink in probes:
+                    normal_x = 70 + (x - min_x) * 1.3
+                    point = (normal_x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    glyph.draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point, width, slant))
+
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f'GridLine-{style}.{ext}') as font:
+                    check(font, width, slant)
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', '∞∅∑√∫'),
+                             shape(variable, '∞∅∑√∫', variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                check(font, width, slant, {'wdth': width, 'slnt': slant})
+
+    def test_stacked_mark_placement_and_windows_headroom(self):
+        # Inspect shaped positions, not only the presence of GPOS tables. Glyph
+        # extents do not themselves include the offsets applied to marks.
+        variable = self.out / 'GridLine-Variable.ttf'
+        for location in ({'wdth': 75, 'slnt': 0}, {'wdth': 100, 'slnt': 0},
+                         {'wdth': 125, 'slnt': -12}, {'wdth': 87, 'slnt': -6}):
+            font = TTFont(variable)
+            gs = font.getGlyphSet(location=location)
+            for sample, direction in (('x\u0301\u0304', 'top'), ('A\u0304\u0304', 'top'),
+                                      ('g\u0327\u0327', 'bottom')):
+                positions = shape(variable, sample, variations=location)
+                self.assertEqual(len(positions), 3, sample)
+                boxes, cursor = [], 0
+                for name, advance, xoff, yoff in positions:
+                    pen = BoundsPen(gs)
+                    gs[name].draw(pen)
+                    x0, y0, x1, y1 = pen.bounds
+                    boxes.append((x0 + cursor + xoff, y0 + yoff,
+                                  x1 + cursor + xoff, y1 + yoff))
+                    cursor += advance
+                if direction == 'top':
+                    self.assertGreater(boxes[1][1], boxes[0][3], (sample, location, boxes))
+                    self.assertGreater(boxes[2][1], boxes[1][3], (sample, location, boxes))
+                else:
+                    self.assertLess(boxes[1][3], boxes[0][1], (sample, location, boxes))
+                    self.assertLess(boxes[2][3], boxes[1][1], (sample, location, boxes))
+                self.assertLessEqual(max(b[3] for b in boxes), font['OS/2'].usWinAscent)
+                self.assertGreaterEqual(min(b[1] for b in boxes), -font['OS/2'].usWinDescent)
+
+    def test_currency_and_percentage_symbols_across_family(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic'))
+        variable_path = self.out / 'GridLine-Variable.ttf'
+        for width, slant, style in styles:
+            path = self.out / f'GridLine-{style}.ttf'
+            with self.subTest(style=style), TTFont(path) as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char, count in (('$', 3), ('€', 1), ('£', 1), ('¥', 1),
+                                    ('¢', 2), ('%', 5), ('‰', 7), ('#', 2), ('§', 2)):
+                    self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, count, char)
+                for char, point, filled in (('%', (167, 485), False), ('%', (492, 135), False),
+                                             ('‰', (726, 135), False), ('¥', (350, 190), True)):
+                    x, y = point
+                    transformed = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, transformed)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), filled, (char, transformed))
+                self.assertEqual(shape(path, '$€£¥¢ %‰#§'),
+                                 shape(variable_path, '$€£¥¢ %‰#§',
+                                       variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable_path) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                gs = font.getGlyphSet(location={'wdth': width, 'slnt': slant})
+                for char, (x, y), filled in (('%', (167, 485), False), ('‰', (726, 135), False),
+                                             ('¥', (350, 190), True)):
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[font.getBestCmap()[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), filled, (char, width, slant))
+
+    def test_lowercase_bowl_counters_across_family(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic'))
+        variable_path = self.out / 'GridLine-Variable.ttf'
+        for width, slant, style in styles:
+            path = self.out / f'GridLine-{style}.ttf'
+            with self.subTest(style=style), TTFont(path) as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char in 'obdpqg':
+                    self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, 2, char)
+                    for (x, y), ink in (((340, 250), False), ((160, 250), True)):
+                        point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                        pen = PointInsidePen(gs, point)
+                        gs[cmap[ord(char)]].draw(pen)
+                        self.assertEqual(pen.getResult(), ink, (char, point))
+                for (x, y), ink in (((420, 150), False), ((220, 350), False), ((340, 250), True)):
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord('ø')]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, ('ø', point))
+                for text in ('obdpqgø', 'ó ö ò õ ô', 'good dog bold'):
+                    self.assertEqual(shape(path, text), shape(variable_path, text,
+                                     variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable_path) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                gs, cmap = font.getGlyphSet(location={'wdth': width, 'slnt': slant}), font.getBestCmap()
+                for char in 'obdpqg':
+                    x, y = 340, 250
+                    pen = PointInsidePen(gs, (x * width / 100 + y * math.tan(math.radians(-slant)), y))
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertFalse(pen.getResult(), (char, width, slant))
+
+    def test_related_capitals_across_family_and_variable_instances(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic'))
+        variable_path = self.out / 'GridLine-Variable.ttf'
+        probes = (('P', (320, 455), False), ('R', (320, 455), False),
+                  ('P', (600, 100), False), ('R', (600, 100), True),
+                  ('O', (320, 455), False), ('Q', (320, 455), False),
+                  ('Q', (625, -50), True), ('Ø', (250, 400), False), ('Ø', (500, 200), False))
+        for width, slant, style in styles:
+            path = self.out / f'GridLine-{style}.ttf'
+            with self.subTest(style=style), TTFont(path) as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char in 'OPRQ':
+                    self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, 2, char)
+                self.assertEqual(font['glyf'][cmap[ord('Ø')]].numberOfContours, 3)
+                for char, (x, y), ink in probes:
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point))
+                for text in ('OPRQØ', 'PARK PROPORTION QUALITY', 'Ö Ó Ò Õ Ô'):
+                    self.assertEqual(shape(path, text), shape(variable_path, text,
+                                     variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable_path) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                gs, cmap = font.getGlyphSet(location={'wdth': width, 'slnt': slant}), font.getBestCmap()
+                for char, (x, y), ink in probes:
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, width, slant, point))
 
     def test_math_symbols_across_family(self):
         for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),

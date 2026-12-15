@@ -96,10 +96,10 @@ class WebFontTests(unittest.TestCase):
     def test_subsets_preserve_shaping(self):
         text = self.site / "GridLine-Regular-text.woff2"
         symbols = self.site / "GridLine-Regular-symbols.woff2"
-        for sample in ("AV", "ÁV", "A\u0301V", "x\u0301\u0304", "Tö", "μ", "¡Hola! (2+3=5) …", "Tø ØV"):
+        for sample in ("AV", "ÁV", "A\u0301V", "x\u0301\u0304", "Tö", "μ", "¡Hola! (2+3=5) …", "Tø ØV", "×"):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(text, sample))
-        for sample in ("∞⊕", "♥♠♣♦", "−≠∓", "≤≥≈≃≡⊕⊗⊙"):
+        for sample in ("∞⊕", "♥♠♣♦", "−≠∓", "≤≥≈≃≡⊕⊗⊙", "∝"):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(symbols, sample))
 
@@ -107,10 +107,31 @@ class WebFontTests(unittest.TestCase):
         symbols = self.site / 'GridLine-Variable-symbols.woff2'
         for location in ({'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12},
                          {'wdth': 87, 'slnt': -6}):
-            full = shape(self.variable, '≤≥≈≃≡⊕⊗⊙', location)
-            subset = shape(symbols, '≤≥≈≃≡⊕⊗⊙', location)
+            full = shape(self.variable, '≤≥≈≃≡⊕⊗⊙∝', location)
+            subset = shape(symbols, '≤≥≈≃≡⊕⊗⊙∝', location)
             self.assertEqual([g[1:] for g in full], [g[1:] for g in subset])
             self.assertEqual(len({g[1] for g in subset}), 1)
+
+    def test_refined_math_outlines_survive_web_subsetting(self):
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for face, full in (('Regular', self.full), ('Variable', self.variable)):
+            subset = self.site / f'GridLine-{face}-symbols.woff2'
+            locations = ({},) if face == 'Regular' else (
+                {'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12}, {'wdth': 87, 'slnt': -6})
+            for location in locations:
+                with TTFont(full) as original, TTFont(subset) as web:
+                    for char in '∞∅∑√∫':
+                        with self.subTest(face=face, location=location, char=char):
+                            outlines = []
+                            for font in (original, web):
+                                gs = font.getGlyphSet(location=location or None)
+                                pen = RecordingPen()
+                                gs[font.getBestCmap()[ord(char)]].draw(pen)
+                                outlines.append(pen.value)
+                            self.assertEqual(*outlines)
+                    self.assertEqual([g[1:] for g in shape(full, '∞∅∑√∫', location)],
+                                     [g[1:] for g in shape(subset, '∞∅∑√∫', location)])
 
     def test_triangle_outlines_survive_subsetting(self):
         from fontTools.pens.recordingPen import RecordingPen
@@ -133,6 +154,92 @@ class WebFontTests(unittest.TestCase):
                         self.assertEqual(*recordings)
                         self.assertEqual([g[1:] for g in shape(full, char, location)],
                                          [g[1:] for g in shape(subset, char, location)])
+
+    def test_reviewed_latin_outlines_survive_web_subsetting(self):
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for face, full in (('Regular', self.full), ('Variable', self.variable)):
+            subset = self.site / f'GridLine-{face}-text.woff2'
+            locations = ({},) if face == 'Regular' else (
+                {'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12},
+                {'wdth': 87, 'slnt': -6})
+            for location in locations:
+                with TTFont(full) as original, TTFont(subset) as web:
+                    for char in 'ABΒβCDEFGHIJKLMNSTUVWXYZÝŸŽabcdeéçfghijklmñnopqrstüvwxyýÿzž':
+                        with self.subTest(face=face, location=location, char=char):
+                            paths = []
+                            for font in (original, web):
+                                gs = font.getGlyphSet(location=location or None)
+                                pen = RecordingPen()
+                                gs[font.getBestCmap()[ord(char)]].draw(pen)
+                                paths.append(pen.value)
+                            self.assertEqual(*paths)
+
+    def test_currency_outlines_survive_web_subsetting(self):
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for face, full in (('Regular', self.full), ('Variable', self.variable)):
+            subset = self.site / f'GridLine-{face}-text.woff2'
+            locations = ({},) if face == 'Regular' else (
+                {'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12}, {'wdth': 87, 'slnt': -6})
+            for location in locations:
+                with TTFont(full) as original, TTFont(subset) as web:
+                    for char in '$€£¥¢%‰#§':
+                        with self.subTest(face=face, location=location, char=char):
+                            paths = []
+                            for font in (original, web):
+                                gs = font.getGlyphSet(location=location or None)
+                                pen = RecordingPen()
+                                gs[font.getBestCmap()[ord(char)]].draw(pen)
+                                paths.append(pen.value)
+                            self.assertEqual(*paths)
+                    full_shape = shape(full, '$€£¥¢%‰#§', location)
+                    web_shape = shape(subset, '$€£¥¢%‰#§', location)
+                    self.assertEqual([g[1:] for g in full_shape], [g[1:] for g in web_shape])
+
+    def test_related_lowercase_bowls_survive_web_subsetting(self):
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for face, full in (('Regular', self.full), ('Variable', self.variable)):
+            subset = self.site / f'GridLine-{face}-text.woff2'
+            locations = ({},) if face == 'Regular' else (
+                {'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12}, {'wdth': 87, 'slnt': -6})
+            for location in locations:
+                with TTFont(full) as original, TTFont(subset) as web:
+                    for char in 'obdpqgøóö':
+                        with self.subTest(face=face, location=location, char=char):
+                            paths = []
+                            for font in (original, web):
+                                gs = font.getGlyphSet(location=location or None)
+                                pen = RecordingPen()
+                                gs[font.getBestCmap()[ord(char)]].draw(pen)
+                                paths.append(pen.value)
+                            self.assertEqual(*paths)
+                    for text in ('good dog', 'Tø ØV', 'ó o\u0301'):
+                        self.assertEqual([g[1:] for g in shape(full, text, location)],
+                                         [g[1:] for g in shape(subset, text, location)])
+
+    def test_related_capitals_survive_web_subsetting(self):
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for face, full in (('Regular', self.full), ('Variable', self.variable)):
+            subset = self.site / f'GridLine-{face}-text.woff2'
+            locations = ({},) if face == 'Regular' else (
+                {'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12}, {'wdth': 87, 'slnt': -6})
+            for location in locations:
+                with TTFont(full) as original, TTFont(subset) as web:
+                    for char in 'OPRQØÓÖ':
+                        with self.subTest(face=face, location=location, char=char):
+                            paths = []
+                            for font in (original, web):
+                                gs = font.getGlyphSet(location=location or None)
+                                pen = RecordingPen()
+                                gs[font.getBestCmap()[ord(char)]].draw(pen)
+                                paths.append(pen.value)
+                            self.assertEqual(*paths)
+                    for text in ('PROPORTION', 'QUALITY ØV', 'Ó O\u0301'):
+                        self.assertEqual([g[1:] for g in shape(full, text, location)],
+                                         [g[1:] for g in shape(subset, text, location)])
 
     def test_dotless_marks_survive_web_subsetting(self):
         text = self.site / 'GridLine-Regular-text.woff2'

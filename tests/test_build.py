@@ -91,6 +91,17 @@ class BuildTests(unittest.TestCase):
             for key, value in refinement.items():
                 self.assertEqual(SOURCE_DATA["glyphs"][char][key], value, (char, key))
         self.assertEqual(len(SOURCE_DATA["glyphs"]["C"]["contours"]), 1)
+        self.assertEqual(SOURCE_DATA['glyphs']['h']['contours'], SOURCE_DATA['glyphs']['n']['contours'])
+        self.assertTrue(SOURCE_DATA['glyphs']['h']['polygons'])  # Independent ascender.
+        # V mirrors A's unbarred outer contour at the common cap height.
+        a = SOURCE_DATA['glyphs']['A']['contours'][0]
+        v = SOURCE_DATA['glyphs']['V']['contours'][0]
+        self.assertEqual({(x, 620 - y) for x, y in a}, {tuple(point) for point in v})
+        # The other diagonal capitals are horizontally balanced in source space.
+        for char in 'MVWXY':
+            contour = SOURCE_DATA['glyphs'][char]['contours'][0]
+            self.assertEqual({(560 - x, y) for x, y in contour},
+                             {tuple(point) for point in contour}, char)
         for base, slashed in (("O", "Ø"), ("o", "ø")):
             self.assertEqual(SOURCE_DATA["glyphs"][base]["contours"],
                              SOURCE_DATA["glyphs"][slashed]["contours"])
@@ -99,7 +110,8 @@ class BuildTests(unittest.TestCase):
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
         for char in "∞∫∑√Π∂ΔΩμπ≈≤≥±∓∝∅∇△⊕⊗⊙◇◆♥♠♣♦":
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours") or
-                            SOURCE_DATA["glyphs"][char].get("polygons"), char)
+                            SOURCE_DATA["glyphs"][char].get("polygons") or
+                            SOURCE_DATA["glyphs"][char].get("strokes"), char)
         for char in r".,:;…!?¡¿·•*#/\-_—()[]{}<>«»“”’„`^%‰$¢€£¥+×÷=≠":
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours") or
                             SOURCE_DATA["glyphs"][char].get("polygons"), char)
@@ -163,7 +175,7 @@ class BuildTests(unittest.TestCase):
                     self.assertAlmostEqual(a[2] - a[0], b[2] - b[0], delta=1)
                     self.assertAlmostEqual(font['hmtx'][cmap[ord(left)]][0],
                                            font['hmtx'][cmap[ord(right)]][0], delta=1)
-                for char in "+−=÷≠±∓":
+                for char in "+−=÷≠±∓×∝":
                     self.assertEqual(font['hmtx'][cmap[ord(char)]][0], 660, char)
                 for char in "−–—":
                     self.assertEqual(bounds(char)[1:4:2], (270, 340), char)
@@ -230,6 +242,146 @@ class BuildTests(unittest.TestCase):
                         glyphs[name].draw(pen)
                         self.assertEqual(pen.getResult(), filled, (ext, char, point))
 
+    def test_reviewed_latin_letterforms(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char in 'ACEFGIHNSTUbdhfkilt':
+                    pen = BoundsPen(gs)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual((pen.bounds[1], pen.bounds[3]), (0, 620), char)
+                for char in 'vwx':
+                    pen = BoundsPen(gs)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual((pen.bounds[1], pen.bounds[3]), (0, 500), char)
+                # A has a crossbar and an open counter. G is distinguishable
+                # from C and has no diagonal slash across its counter.
+                for char, point, ink in (('A', (414, 230), True), ('A', (414, 340), False),
+                                         ('C', (400, 310), False), ('G', (400, 310), True),
+                                         ('G', (220, 430), False), ('i', (140, 580), True),
+                                         ('i', (140, 520), False)):
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (ext, char, point))
+
+    def test_b_and_beta_counter_geometry(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                outlines = []
+                for char in 'BΒ':
+                    name = cmap[ord(char)]
+                    recorded = RecordingPen()
+                    gs[name].draw(recorded)
+                    outlines.append(recorded.value)
+                    for point, filled in (((250, 460), False), ((250, 180), False),
+                                          ((250, 310), True), ((100, 310), True)):
+                        pen = PointInsidePen(gs, point)
+                        gs[name].draw(pen)
+                        self.assertEqual(pen.getResult(), filled, (char, point))
+                self.assertEqual(*outlines)
+                # The proportional sign must keep a counter, not a filled loop.
+                for point, filled in (((220, 305), False), ((150, 305), True)):
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord('∝')]].draw(pen)
+                    self.assertEqual(pen.getResult(), filled, ('∝', point))
+
+    def test_currency_and_percentage_symbol_geometry(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+        from fontTools.pens.recordingPen import RecordingPen
+
+        source = SOURCE_DATA['glyphs']
+        self.assertEqual(source['$']['contours'], source['S']['contours'])
+        self.assertEqual(source['€']['contours'], source['C']['contours'])
+        expected = {'$': (-70, 690, 3), '€': (0, 620, 1), '£': (0, 620, 1),
+                    '¥': (0, 620, 1), '¢': (-65, 585, 2), '%': (0, 620, 5),
+                    '‰': (0, 620, 7), '#': (0, 620, 2), '§': (-43, 663, 2)}
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char, (bottom, top, count) in expected.items():
+                    name = cmap[ord(char)]
+                    pen, record = BoundsPen(gs), RecordingPen()
+                    gs[name].draw(pen)
+                    gs[name].draw(record)
+                    self.assertEqual((pen.bounds[1], pen.bounds[3]), (bottom, top), char)
+                    self.assertEqual(sum(op == 'moveTo' for op, _ in record.value), count, char)
+                for char, points in {
+                    '%': (((167, 485), False), ((492, 135), False), ((167, 600), True)),
+                    '‰': (((167, 485), False), ((492, 135), False), ((726, 135), False),
+                          ((726, 250), True)),
+                    # No checkerboard holes at the intersections of yen bars.
+                    '¥': (((350, 190), True), ((350, 290), True),
+                          ((150, 190), True), ((150, 290), True))}.items():
+                    for point, filled in points:
+                        pen = PointInsidePen(gs, point)
+                        gs[cmap[ord(char)]].draw(pen)
+                        self.assertEqual(pen.getResult(), filled, (char, point))
+
+    def test_related_lowercase_bowls_have_open_counters(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        glyphs = SOURCE_DATA['glyphs']
+        for char in 'bdpqgø':
+            self.assertEqual(glyphs[char]['contours'], glyphs['o']['contours'], char)
+        expected_y = {'o': (0, 500), 'b': (0, 620), 'd': (0, 620),
+                      'p': (-220, 500), 'q': (-220, 500), 'g': (-220, 500)}
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char, vertical in expected_y.items():
+                    name = cmap[ord(char)]
+                    bounds = BoundsPen(gs)
+                    gs[name].draw(bounds)
+                    self.assertEqual((bounds.bounds[1], bounds.bounds[3]), vertical, char)
+                    for point, ink in (((340, 250), False), ((160, 250), True),
+                                       ((525, 250), True), ((340, 40), True)):
+                        pen = PointInsidePen(gs, point)
+                        gs[name].draw(pen)
+                        self.assertEqual(pen.getResult(), ink, (char, point))
+                for point, ink in (((420, 150), False), ((220, 350), False), ((340, 250), True)):
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord('ø')]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, ('ø', point))
+
+    def test_related_capital_bowls_and_tails(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        source = SOURCE_DATA['glyphs']
+        self.assertEqual(source['R']['contours'], source['P']['contours'])
+        self.assertEqual(source['Q']['contours'], source['O']['contours'])
+        self.assertEqual(source['Ø']['contours'], source['O']['contours'])
+        self.assertEqual(source['P']['contours'][1], source['B']['contours'][1])
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char in 'OPRQ':
+                    name = cmap[ord(char)]
+                    bounds = BoundsPen(gs)
+                    gs[name].draw(bounds)
+                    self.assertEqual((bounds.bounds[1], bounds.bounds[3]),
+                                     (-105 if char == 'Q' else 0, 620), char)
+                    for point, ink in (((320, 455), False), ((120, 450), True)):
+                        pen = PointInsidePen(gs, point)
+                        gs[name].draw(pen)
+                        self.assertEqual(pen.getResult(), ink, (char, point))
+                for char, point, ink in (('P', (600, 100), False), ('R', (600, 100), True),
+                                         ('Q', (625, -50), True), ('O', (625, -50), False),
+                                         ('Ø', (250, 400), False), ('Ø', (500, 200), False),
+                                         ('Ø', (320, 320), True)):
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point))
+
     def test_reference_tracing_is_repeatable(self):
         # Trace in a temporary copy: regeneration must not overwrite work in the repo.
         with tempfile.TemporaryDirectory() as temp:
@@ -247,6 +399,28 @@ class BuildTests(unittest.TestCase):
                     first = content
             self.assertEqual(first, content)
             self.assertEqual(first, (ROOT / "sources/glyphs.json").read_bytes())
+            # Currency glyphs must follow later edits to their shared bases.
+            refinements_path = root / 'sources/refinements.json'
+            refinements = json.loads(refinements_path.read_text(encoding='utf-8'))
+            for char in 'SCoOPn':
+                refinements[char]['contours'][0][0][0] -= 5
+            refinements_path.write_text(json.dumps(refinements, ensure_ascii=False), encoding='utf-8')
+            subprocess.run([sys.executable, str(root / 'scripts/trace_reference.py')], check=True)
+            updated = json.loads((root / 'sources/glyphs.json').read_text(encoding='utf-8'))['glyphs']
+            self.assertEqual(updated['$']['contours'], updated['S']['contours'])
+            self.assertEqual(updated['€']['contours'], updated['C']['contours'])
+            self.assertEqual(updated['Q']['contours'], updated['O']['contours'])
+            self.assertEqual(updated['Ø']['contours'], updated['O']['contours'])
+            self.assertEqual(updated['R']['contours'], updated['P']['contours'])
+            self.assertEqual(updated['h']['contours'], updated['n']['contours'])
+            self.assertNotEqual(updated['n']['contours'], SOURCE_DATA['glyphs']['n']['contours'])
+            self.assertNotEqual(updated['O']['contours'], SOURCE_DATA['glyphs']['O']['contours'])
+            self.assertNotEqual(updated['P']['contours'], SOURCE_DATA['glyphs']['P']['contours'])
+            for char in 'bdpqgø':
+                self.assertEqual(updated[char]['contours'], updated['o']['contours'], char)
+            self.assertNotEqual(updated['o']['contours'], SOURCE_DATA['glyphs']['o']['contours'])
+            self.assertNotEqual(updated['S']['contours'], SOURCE_DATA['glyphs']['S']['contours'])
+            self.assertNotEqual(updated['C']['contours'], SOURCE_DATA['glyphs']['C']['contours'])
 
     def test_export_quality_and_format_parity(self):
         from fontTools.pens.areaPen import AreaPen

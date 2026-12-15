@@ -4,7 +4,13 @@
   const controls = ['size', 'width', 'slant'].map(name => byId(`${name}-range`));
   const caps = byId('small-caps');
   const tabular = byId('tabular-nums');
-  const defaults = { size: 64, width: 100, slant: 0, text: 'The future is\nlooking sharp.' };
+  const defaults = { size: matchMedia('(max-width: 650px)').matches ? 38 : 64, width: 100, slant: 0, text: 'The future is\nlooking sharp.' };
+  controls[0].value = defaults.size;
+  function fitTester() {
+    input.style.height = '0px';
+    input.style.height = `${input.scrollHeight}px`;
+    byId('character-count').textContent = `${input.value.length} / ${input.maxLength}`;
+  }
   function updateTester() {
     const [size, width, slant] = controls.map(el => Number(el.value));
     input.style.fontSize = `${size}px`;
@@ -16,18 +22,22 @@
     byId('size-output').value = `${size} PX`;
     byId('width-output').value = `${width}%`;
     byId('slant-output').value = `${slant}°`;
+    fitTester();
   }
   [...controls, caps, tabular].forEach(el => el.addEventListener('input', updateTester));
+  input.addEventListener('input', fitTester);
+  window.addEventListener('resize', fitTester);
+  if (document.fonts) document.fonts.ready.then(fitTester);
   byId('reset-test').addEventListener('click', () => {
     controls.forEach(el => { el.value = defaults[el.id.split('-')[0]]; });
     caps.checked = false; tabular.checked = false; input.value = defaults.text; updateTester(); input.focus();
   });
   // Keep immutable GitHub-backed URLs pinned to an already published font commit.
-  const revision = '54d8596954607a1dca59dc064a79f533de6579fe';
+  const revision = '2beafa13986f4094659812e1b663ebb994894cf5';
   const sources = {
     jsdelivr: [`https://cdn.jsdelivr.net/gh/zelvior/gridline-font@${revision}/cdn/gridline.css`, 'PINNED TO A DEVELOPMENT COMMIT'],
     githack: [`https://rawcdn.githack.com/zelvior/gridline-font/${revision}/cdn/gridline.css`, 'PINNED TO A DEVELOPMENT COMMIT'],
-    pages: ['https://zelvior.github.io/gridline-font/cdn/gridline.css', 'FOLLOWS MAIN · AVAILABLE AFTER DEPLOYMENT']
+    pages: ['https://zelvior.github.io/gridline-font/cdn/gridline.css', 'FOLLOWS THE LATEST DEPLOYMENT']
   };
   const code = byId('cdn-code');
   const status = byId('copy-status');

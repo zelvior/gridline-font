@@ -110,7 +110,8 @@ class BuildTests(unittest.TestCase):
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
         for char in "∞∫∑√Π∂ΔΩμπ≈≤≥±∓∝∅∇△⊕⊗⊙◇◆♥♠♣♦":
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours") or
-                            SOURCE_DATA["glyphs"][char].get("polygons"), char)
+                            SOURCE_DATA["glyphs"][char].get("polygons") or
+                            SOURCE_DATA["glyphs"][char].get("strokes"), char)
         for char in r".,:;…!?¡¿·•*#/\-_—()[]{}<>«»“”’„`^%‰$¢€£¥+×÷=≠":
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours") or
                             SOURCE_DATA["glyphs"][char].get("polygons"), char)

@@ -112,6 +112,27 @@ class WebFontTests(unittest.TestCase):
             self.assertEqual([g[1:] for g in full], [g[1:] for g in subset])
             self.assertEqual(len({g[1] for g in subset}), 1)
 
+    def test_refined_math_outlines_survive_web_subsetting(self):
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for face, full in (('Regular', self.full), ('Variable', self.variable)):
+            subset = self.site / f'GridLine-{face}-symbols.woff2'
+            locations = ({},) if face == 'Regular' else (
+                {'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12}, {'wdth': 87, 'slnt': -6})
+            for location in locations:
+                with TTFont(full) as original, TTFont(subset) as web:
+                    for char in '∞∅∑√∫':
+                        with self.subTest(face=face, location=location, char=char):
+                            outlines = []
+                            for font in (original, web):
+                                gs = font.getGlyphSet(location=location or None)
+                                pen = RecordingPen()
+                                gs[font.getBestCmap()[ord(char)]].draw(pen)
+                                outlines.append(pen.value)
+                            self.assertEqual(*outlines)
+                    self.assertEqual([g[1:] for g in shape(full, '∞∅∑√∫', location)],
+                                     [g[1:] for g in shape(subset, '∞∅∑√∫', location)])
+
     def test_triangle_outlines_survive_subsetting(self):
         from fontTools.pens.recordingPen import RecordingPen
 

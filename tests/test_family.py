@@ -381,6 +381,51 @@ class FamilyTests(unittest.TestCase):
                                          pathops.PathOp.INTERSECTION)
                     self.assertLessEqual(abs(overlap.area), 1, (path.name, location, left + right))
 
+    def test_refined_mathematical_symbols_across_family(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        # Source-space points are comfortably inside/outside ink, including
+        # both infinity loops and both sides of the slashed empty-set counter.
+        tests = {
+            '∞': (-3, (152, 458), [((105, 305), False), ((455, 305), False),
+                                   ((280, 305), True), ((40, 305), True)]),
+            '∅': (60, (0, 620), [((150, 350), False), ((370, 280), False),
+                                ((260, 310), True)]),
+            '∑': (90, (-140, 620), [((250, 580), True), ((250, -100), True),
+                                    ((290, 240), True), ((430, 240), False)]),
+            '√': (30, (-120, 620), [((450, 580), True), ((200, 0), True), ((300, 300), True)]),
+            '∫': (90, (-260, 700), [((210, 250), True), ((120, -220), True),
+                                    ((350, 640), True), ((320, 250), False)]),
+        }
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'),
+                  (125, -12, 'ExpandedItalic'))
+        variable = self.out / 'GridLine-Variable.ttf'
+
+        def check(font, width, slant, location=None):
+            gs, cmap = font.getGlyphSet(location=location), font.getBestCmap()
+            for char, (min_x, vertical, probes) in tests.items():
+                glyph = gs[cmap[ord(char)]]
+                bounds = BoundsPen(gs)
+                glyph.draw(bounds)
+                self.assertEqual((bounds.bounds[1], bounds.bounds[3]), vertical, char)
+                for (x, y), ink in probes:
+                    normal_x = 70 + (x - min_x) * 1.3
+                    point = (normal_x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    glyph.draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point, width, slant))
+
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f'GridLine-{style}.{ext}') as font:
+                    check(font, width, slant)
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', '∞∅∑√∫'),
+                             shape(variable, '∞∅∑√∫', variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                check(font, width, slant, {'wdth': width, 'slnt': slant})
+
     def test_stacked_mark_placement_and_windows_headroom(self):
         # Inspect shaped positions, not only the presence of GPOS tables. Glyph
         # extents do not themselves include the offsets applied to marks.

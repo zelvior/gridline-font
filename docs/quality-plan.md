@@ -51,6 +51,8 @@ match. In particular, its plain A and accented A have different crossbars.
   open counters are regression-tested. Multiplication and proportional signs
   now use the common math-sign width. Currency signs, percent/per-mille, hash
   and section signs have been redrawn; dollar and euro reuse final S/C contours.
+  The infinity, empty-set, summation, radical and integral signs now have
+  heavier, more consistent strokes, with open counters tested in font formats.
   They are interpretations, not original vector artwork, and the remaining
   symbols still need individual review.
 - The larger Windows descent accommodates stacked below-marks on descenders,

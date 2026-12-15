@@ -26,9 +26,10 @@ match. In particular, its plain A and accented A have different crossbars.
   height. Slashed Ø/ø derive from the finished O/o shapes, with matching
   kerning classes and tested open counters;
   this deliberately resolves inconsistencies in the reference's separate traces.
-- The C/E/F/G/H/I/N/S/T/U capitals and b/d/f/h/i/j/k/l/t/v/w/x lowercase have
+- The C/D/E/F/G/H/I/J/L/N/S/T/U/Z capitals and b/d/f/h/i/j/k/l/t/v/w/x lowercase have
   editable corrections for legibility, ascender height, dots or distorted traced
-  strokes. B and Greek Β now have two counters; lowercase β has a distinct
+  strokes. D has a consistent open counter; J, L and Z now sit on the
+  shared cap baseline rather than their uneven traced edges. B and Greek Β now have two counters; lowercase β has a distinct
   open lower bowl. P and R share a bowl; Q and Ø derive from the corrected O
   with independently editable tails or slash.
   The b/d/p/q/g bowls now derive from the final o contour with separate editable

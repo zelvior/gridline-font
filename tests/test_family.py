@@ -151,7 +151,7 @@ class FamilyTests(unittest.TestCase):
         self.assertLess(font['hmtx'][cmap[ord('I')]][0], 400)
         # For these variants the initial contours must be the exact base
         # translated horizontally, not separately traced substitute letters.
-        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë"), ("o", "ö"), ("o", "ó"), ("O", "Ö"), ("O", "Ó")):
+        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë"), ("o", "ö"), ("o", "ó"), ("O", "Ö"), ("O", "Ó"), ("Z", "Ž")):
             base = glyf[cmap[ord(plain)]]
             variant = glyf[cmap[ord(accented)]]
             count = len(base.coordinates)
@@ -207,6 +207,46 @@ class FamilyTests(unittest.TestCase):
                     pen = PointInsidePen(gs, point)
                     gs[variable.getBestCmap()[ord(char)]].draw(pen)
                     self.assertEqual(pen.getResult(), filled, (width, slant, char, point))
+
+    def test_djlz_geometry_and_family_instances(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'),
+                  (125, -12, 'ExpandedItalic'))
+        variable = self.out / 'GridLine-Variable.ttf'
+        # Points are in the normalized Regular outline coordinates. Verify an
+        # open D counter, unbroken stems and flat baseline bars, and Z diagonal.
+        points = {'D': [((100, 310), True), ((320, 310), False)],
+                  'J': [((90, 45), True), ((90, 200), False), ((620, 300), True)],
+                  'L': [((100, 310), True), ((350, 45), True), ((350, 200), False)],
+                  'Z': [((350, 310), True), ((120, 310), False), ((350, 45), True)]}
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                path = self.out / f'GridLine-{style}.{ext}'
+                with self.subTest(style=style, ext=ext), TTFont(path) as font:
+                    gs, cmap = font.getGlyphSet(), font.getBestCmap()
+                    for char, tests in points.items():
+                        bounds = BoundsPen(gs)
+                        gs[cmap[ord(char)]].draw(bounds)
+                        self.assertEqual((bounds.bounds[1], bounds.bounds[3]), (0, 620), char)
+                        for (x, y), ink in tests:
+                            transformed = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                            pen = PointInsidePen(gs, transformed)
+                            gs[cmap[ord(char)]].draw(pen)
+                            self.assertEqual(pen.getResult(), ink, (char, transformed))
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', 'D J L Z Ž'),
+                             shape(variable, 'D J L Z Ž', variations={'wdth': width, 'slnt': slant}))
+        # Intermediate instances must retain the same counter and stroke topology.
+        with TTFont(variable) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                gs = font.getGlyphSet(location={'wdth': width, 'slnt': slant})
+                for char, tests in points.items():
+                    for (x, y), ink in tests:
+                        point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                        pen = PointInsidePen(gs, point)
+                        gs[font.getBestCmap()[ord(char)]].draw(pen)
+                        self.assertEqual(pen.getResult(), ink, (char, point))
 
     def test_stacked_mark_placement_and_windows_headroom(self):
         # Inspect shaped positions, not only the presence of GPOS tables. Glyph

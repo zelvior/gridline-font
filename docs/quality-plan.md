@@ -25,8 +25,8 @@ match. In particular, its plain A and accented A have different crossbars.
 - Figures are scaled uniformly to the common 620-unit cap height; proportional
   figures are the default, with a `tnum` alternate for equal-width digits.
   Static, variable and web subsets are checked for shaping and alignment.
-- Capital A has a crossbar for readability and is aligned to the common cap
-  height. Slashed Ø/ø derive from the finished O/o shapes, with matching
+- Capital A has no crossbar and is aligned to the common cap height;
+  accented A forms and small caps use the same crossbar-free base. Slashed Ø/ø derive from the finished O/o shapes, with matching
   kerning classes and tested open counters;
   this deliberately resolves inconsistencies in the reference's separate traces.
 - The C/D/E/F/G/H/I/J/K/L/M/N/S/T/U/V/W/X/Y/Z capitals and a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/q/r/t/u/v/w/x/y/z lowercase have
@@ -116,9 +116,11 @@ full FontBakery pass or a production-readiness certification:
 - The Regular universal profile flags Windows descent as excessive compared
   with unpositioned glyph bounds. This extra clipping headroom accommodates
   tested stacked marks on descenders, which FontBakery's check cannot see.
-- The math-sign width and contour-count warnings have been eliminated and are
-  no longer allowed by the regression guard. Other glyphs still need visual
-  review; a clean warning count does not prove their designs are finished.
+- The Regular universal profile warns that A and several accented A forms have
+  fewer contours than conventional crossbarred designs. This is intentional:
+  the capital A is crossbar-free. The guard accepts only the documented A glyphs
+  and counts, and rejects other contour-count findings. The math-sign width
+  warning remains disallowed. Other glyphs still need visual review.
 
 FontBakery does not determine aesthetic quality. The family still needs the
 missing weight masters, optical and spacing corrections, complete coverage,

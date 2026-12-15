@@ -188,8 +188,38 @@ class FamilyTests(unittest.TestCase):
                                        variations={'wdth': width, 'slnt': slant}))
                 with TTFont(path) as font:
                     cmap = font.getBestCmap()
-                    for char in 'Aij':
-                        self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, 2, char)
+                    for char, count in (('A', 1), ('i', 2), ('j', 2)):
+                        self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, count, char)
+
+    def test_capital_a_is_crossbar_free_across_family(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'),
+                  (125, -12, 'ExpandedItalic'))
+        variable = self.out / 'GridLine-Variable.ttf'
+
+        def check(font, width, slant, location=None):
+            glyphs = font.getGlyphSet(location=location)
+            for name in ('A', 'Agrave', 'Aacute', 'Acircumflex', 'Atilde',
+                         'Adieresis', 'Aring', 'A.sc', 'Aacute.sc'):
+                probes = (((366, 172), False), ((225, 172), True), ((507, 172), True)) if name.endswith('.sc') else (
+                    ((414, 230), False), ((250, 230), True), ((579, 230), True))
+                for (x, y), expected in probes:
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(glyphs, point)
+                    glyphs[name].draw(pen)
+                    self.assertEqual(pen.getResult(), expected, (name, point, location))
+
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f'GridLine-{style}.{ext}') as font:
+                    check(font, width, slant)
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', 'AÀÁÂÃÄÅ'),
+                             shape(variable, 'AÀÁÂÃÄÅ', variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                check(font, width, slant, {'wdth': width, 'slnt': slant})
 
     def test_b_counters_across_family_and_variable_instances(self):
         from fontTools.pens.pointInsidePen import PointInsidePen

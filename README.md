@@ -108,7 +108,9 @@ No JavaScript is required on consuming pages.
 
 To update the tracked CDN assets after editing outlines or `VERSION`, run
 `python scripts/sync_cdn.py` and commit the `cdn/` changes. Tests verify that the
-checked-in files match a fresh build. For self-hosting, serve the files in
+checked-in files match a fresh build. A separate workflow fetches the
+commit-pinned CDN files and checks their bytes, font MIME type, and cross-origin
+headers after CDN changes are pushed. For self-hosting, serve the files in
 `GridLine-Webfonts.zip` together and allow cross-origin requests for the WOFF2
 files if your stylesheet is used from other origins. GitHub release attachments
 are downloads, not a reliable CSS CDN: release asset redirects do not preserve

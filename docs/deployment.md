@@ -47,9 +47,11 @@ provider stylesheet. The website's copyable snippets use an immutable
 change, not an automatic stable release.
 
 The CDN workflow checks jsDelivr and githack at the pushed commit: exact bytes,
-WOFF2 MIME and cross-origin headers. It does not test GitHub Pages before the
-branch is merged; verify its stylesheet, WOFF2 responses, CORS and cache headers
-once deployment is complete. Availability and caching are controlled by each
+WOFF2 MIME and cross-origin headers. It also checks the exact commit used in the website snippets. A separate
+`Verify deployed GitHub Pages` workflow checks site, download, stylesheet and
+WOFF2 bytes, MIME and CORS on Pages builds (or manual dispatch). This cannot
+run against the new site before this branch is merged and deployed; verify its
+result after deployment. Availability and caching are controlled by each
 provider, not guaranteed by this project.
 
 ## Search and AI discovery

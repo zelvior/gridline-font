@@ -9,7 +9,9 @@ const root = path.resolve(__dirname, '..');
 const mime = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.woff2':'font/woff2', '.svg':'image/svg+xml', '.webp':'image/webp', '.jpg':'image/jpeg', '.zip':'application/zip'};
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-  const name = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+  if (!pathname.startsWith('/gridline-font/')) { res.writeHead(404); res.end('Wrong base path'); return; }
+  const relative = pathname.slice('/gridline-font'.length);
+  const name = path.resolve(root, '.' + (relative === '/' ? '/index.html' : relative));
   if (!name.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
   fs.readFile(name, (error, data) => {
     if (error) { res.writeHead(404); res.end('Not found'); return; }
@@ -30,7 +32,7 @@ const server = http.createServer((req, res) => {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
-      await page.goto(origin, {waitUntil:'networkidle'});
+      await page.goto(origin + '/gridline-font/', {waitUntil:'networkidle'});
       await page.evaluate(async () => {
         await document.fonts.load('16px "GridLine"', 'GridLine');
         await document.fonts.load('16px "GridLine Variable"', 'GridLine');
@@ -46,6 +48,17 @@ const server = http.createServer((req, res) => {
         })).filter(el => el.right > window.innerWidth + 1 || (el.width && el.scroll > el.width + 1)).slice(0, 25)
       }));
       assert.equal(layout.overflow <= 0, true, `${label}: horizontal overflow ${JSON.stringify(layout)}`);
+      const headline = await page.evaluate(() => {
+        const hero = document.querySelector('.hero').getBoundingClientRect();
+        const range = document.createRange(); range.selectNodeContents(document.querySelector('h1'));
+        const text = range.getBoundingClientRect();
+        return {left: text.left, right: text.right, heroLeft: hero.left, heroRight: hero.right};
+      });
+      assert(headline.left >= headline.heroLeft && headline.right <= headline.heroRight + 1,
+             `${label}: headline is clipped ${JSON.stringify(headline)}`);
+      const download = await page.request.get(origin + '/gridline-font/downloads/GridLine-Family.zip');
+      assert.equal(download.status(), 200);
+      assert.match(download.headers()['content-type'], /application\/zip/);
       assert.match(await page.title(), /GridLine/);
       await page.screenshot({path:path.join(root, `build/site-screenshots/${label}.png`), fullPage:true});
       await page.locator('#type-input').fill('YOUR TEXT');

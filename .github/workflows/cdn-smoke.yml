@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'cdn/**'
+      - 'site-assets/site.js'
       - '.github/workflows/cdn-smoke.yml'
   workflow_dispatch:
 
@@ -32,6 +33,22 @@ jobs:
               if [[ "$file" == *.woff2 ]]; then
                 grep -qiE '^access-control-allow-origin:[[:space:]]*\*' "$RUNNER_TEMP/$file.headers"
                 grep -qiE '^content-type:[[:space:]]*(font/woff2|application/font-woff2|application/octet-stream)' "$RUNNER_TEMP/$file.headers"
+              fi
+            done
+          done
+          # The site's copyable examples intentionally pin a published commit.
+          example_ref="$(sed -n "s/.*const revision = '\([0-9a-f]*\)';/\1/p" site-assets/site.js)"
+          [[ "$example_ref" =~ ^[0-9a-f]{40}$ ]]
+          for base in \
+            "https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${example_ref}/cdn" \
+            "https://rawcdn.githack.com/${GITHUB_REPOSITORY}/${example_ref}/cdn"; do
+            for file in gridline.css GridLine-Regular-text.woff2 GridLine-Variable-text.woff2; do
+              curl --fail --silent --show-error --location --retry 8 --retry-delay 5 --retry-all-errors \
+                --dump-header "$RUNNER_TEMP/example.headers" --output "$RUNNER_TEMP/example.file" "$base/$file"
+              if [[ "$file" == *.woff2 ]]; then
+                grep -qiE '^access-control-allow-origin:[[:space:]]*\*' "$RUNNER_TEMP/example.headers"
+                grep -qiE '^content-type:[[:space:]]*(font/woff2|application/font-woff2|application/octet-stream)' "$RUNNER_TEMP/example.headers"
+                [[ "$(head -c 4 "$RUNNER_TEMP/example.file")" == wOF2 ]]
               fi
             done
           done

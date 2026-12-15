@@ -96,10 +96,10 @@ class WebFontTests(unittest.TestCase):
     def test_subsets_preserve_shaping(self):
         text = self.site / "GridLine-Regular-text.woff2"
         symbols = self.site / "GridLine-Regular-symbols.woff2"
-        for sample in ("AV", "ÁV", "A\u0301V", "x\u0301\u0304", "Tö", "μ", "¡Hola! (2+3=5) …", "Tø ØV"):
+        for sample in ("AV", "ÁV", "A\u0301V", "x\u0301\u0304", "Tö", "μ", "¡Hola! (2+3=5) …", "Tø ØV", "×"):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(text, sample))
-        for sample in ("∞⊕", "♥♠♣♦", "−≠∓", "≤≥≈≃≡⊕⊗⊙"):
+        for sample in ("∞⊕", "♥♠♣♦", "−≠∓", "≤≥≈≃≡⊕⊗⊙", "∝"):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(symbols, sample))
 
@@ -107,8 +107,8 @@ class WebFontTests(unittest.TestCase):
         symbols = self.site / 'GridLine-Variable-symbols.woff2'
         for location in ({'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12},
                          {'wdth': 87, 'slnt': -6}):
-            full = shape(self.variable, '≤≥≈≃≡⊕⊗⊙', location)
-            subset = shape(symbols, '≤≥≈≃≡⊕⊗⊙', location)
+            full = shape(self.variable, '≤≥≈≃≡⊕⊗⊙∝', location)
+            subset = shape(symbols, '≤≥≈≃≡⊕⊗⊙∝', location)
             self.assertEqual([g[1:] for g in full], [g[1:] for g in subset])
             self.assertEqual(len({g[1] for g in subset}), 1)
 
@@ -144,7 +144,7 @@ class WebFontTests(unittest.TestCase):
                 {'wdth': 87, 'slnt': -6})
             for location in locations:
                 with TTFont(full) as original, TTFont(subset) as web:
-                    for char in 'ACEFGIHNSTUbdhfkijltvwx':
+                    for char in 'ABΒβCEFGIHNSTUbdhfkijltvwx':
                         with self.subTest(face=face, location=location, char=char):
                             paths = []
                             for font in (original, web):

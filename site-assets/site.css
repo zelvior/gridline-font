@@ -71,3 +71,10 @@ body{line-height:1.6;-webkit-text-size-adjust:100%}
   .end-cta h2{line-height:1.05}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Keep outlined display headings readable in Windows high-contrast mode. */
+@media(forced-colors:active){
+  .outline{color:CanvasText;-webkit-text-stroke:0}
+  .hero-art,.glyph-card::before{display:none}
+  .button,.provider,.header-cta{border:1px solid ButtonText}
+}

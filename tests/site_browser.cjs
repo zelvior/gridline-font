@@ -117,6 +117,26 @@ const server = http.createServer((req, res) => {
       console.log(`${label}: font loading, layout, controls and navigation passed`);
       await page.close();
     }
+    // The page must remain usable when web fonts are blocked or unavailable.
+    const fallback = await browser.newPage({viewport:{width:320,height:720}});
+    await fallback.route('**/*.woff2', route => route.abort());
+    await fallback.goto(origin + '/gridline-font/', {waitUntil:'networkidle'});
+    const fallbackLayout = await fallback.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      tester: document.querySelector('#type-input').getBoundingClientRect().width
+    }));
+    assert(fallbackLayout.overflow <= 0 && fallbackLayout.tester > 0,
+           `font fallback layout: ${JSON.stringify(fallbackLayout)}`);
+    await fallback.locator('#type-input').fill('Fallback remains usable');
+    assert.equal((await fallback.locator('#character-count').textContent()).trim(), '23 / 200');
+    await fallback.emulateMedia({forcedColors:'active', reducedMotion:'reduce'});
+    const highContrast = await fallback.locator('.outline').first().evaluate(el => ({
+      color: getComputedStyle(el).color,
+      stroke: getComputedStyle(el).webkitTextStrokeWidth
+    }));
+    assert.notEqual(highContrast.color, 'rgba(0, 0, 0, 0)', 'outline heading must remain visible in forced colors');
+    assert.equal(highContrast.stroke, '0px');
+    await fallback.close();
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

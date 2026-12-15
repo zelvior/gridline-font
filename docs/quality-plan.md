@@ -22,16 +22,20 @@ match. In particular, its plain A and accented A have different crossbars.
 - Figures are scaled uniformly to the common 620-unit cap height; proportional
   figures are the default, with a `tnum` alternate for equal-width digits.
   Static, variable and web subsets are checked for shaping and alignment.
-- Capital A has a crossbar for readability and is aligned to the common cap height. Slashed Ø/ø derive from the
-  finished O/o shapes, with matching kerning classes and tested open counters;
+- Capital A has a crossbar for readability and is aligned to the common cap
+  height. Slashed Ø/ø derive from the finished O/o shapes, with matching
+  kerning classes and tested open counters;
   this deliberately resolves inconsistencies in the reference's separate traces.
-- The C/E/F/G/H/I/N/S/T/U capitals and b/d/f/h/i/j/k/l/t/v/w/x lowercase have editable
-  corrections for legibility, ascender height, dots or distorted traced strokes.
+- The C/E/F/G/H/I/N/S/T/U capitals and b/d/f/h/i/j/k/l/t/v/w/x lowercase have
+  editable corrections for legibility, ascender height, dots or distorted traced
+  strokes. B and Greek Β now have two counters; lowercase β has a distinct
+  open lower bowl.
   These are first-pass redraws, not a comprehensive type-design review.
 - Selected punctuation, paired brackets, comparison signs, circled arithmetic
   symbols and the related Δ/△/∇ triangles have editable vector refinements.
   Their baselines, mirrored dimensions, dash hierarchy, math-sign widths and
-  open counters are regression-tested. They are interpretations, not original
+  open counters are regression-tested. Multiplication and proportional signs
+  now use the common math-sign width. They are interpretations, not original
   vector artwork, and the remaining symbols still need individual review.
 - The larger Windows descent accommodates stacked below-marks on descenders,
   which extend beyond the glyph extrema inspected by FontBakery. It triggers a
@@ -94,8 +98,9 @@ full FontBakery pass or a production-readiness certification:
 - The Regular universal profile flags Windows descent as excessive compared
   with unpositioned glyph bounds. This extra clipping headroom accommodates
   tested stacked marks on descenders, which FontBakery's check cannot see.
-- The Regular universal profile may warn about unusual contour counts and
-  math-sign widths. These require visual review.
+- The Regular universal profile warns about unusual contour counts in dollar
+  and section signs; these still require visual review. The math-sign width
+  warning has been eliminated and is no longer allowed by the regression guard.
 
 FontBakery does not determine aesthetic quality. The family still needs the
 missing weight masters, optical and spacing corrections, complete coverage,

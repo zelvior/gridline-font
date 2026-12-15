@@ -178,6 +178,65 @@ class FamilyTests(unittest.TestCase):
                     for char in 'Aij':
                         self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, 2, char)
 
+    def test_b_counters_across_family_and_variable_instances(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic'))
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f'GridLine-{style}.{ext}') as font:
+                    gs, cmap = font.getGlyphSet(), font.getBestCmap()
+                    for char in 'BΒ':
+                        for (x, y), filled in (((250, 460), False), ((250, 180), False),
+                                               ((250, 310), True)):
+                            point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                            pen = PointInsidePen(gs, point)
+                            gs[cmap[ord(char)]].draw(pen)
+                            self.assertEqual(pen.getResult(), filled, (char, point))
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', 'BΒβ ×∝'),
+                             shape(self.out / 'GridLine-Variable.ttf', 'BΒβ ×∝',
+                                   variations={'wdth': width, 'slnt': slant}))
+        variable = TTFont(self.out / 'GridLine-Variable.ttf')
+        for width, slant in ((87, -6), (110, -3)):
+            gs = variable.getGlyphSet(location={'wdth': width, 'slnt': slant})
+            for char in 'BΒ':
+                for (x, y), filled in (((250, 460), False), ((250, 180), False),
+                                       ((250, 310), True)):
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[variable.getBestCmap()[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), filled, (width, slant, char, point))
+
+    def test_stacked_mark_placement_and_windows_headroom(self):
+        # Inspect shaped positions, not only the presence of GPOS tables. Glyph
+        # extents do not themselves include the offsets applied to marks.
+        variable = self.out / 'GridLine-Variable.ttf'
+        for location in ({'wdth': 75, 'slnt': 0}, {'wdth': 100, 'slnt': 0},
+                         {'wdth': 125, 'slnt': -12}, {'wdth': 87, 'slnt': -6}):
+            font = TTFont(variable)
+            gs = font.getGlyphSet(location=location)
+            for sample, direction in (('x\u0301\u0304', 'top'), ('A\u0304\u0304', 'top'),
+                                      ('g\u0327\u0327', 'bottom')):
+                positions = shape(variable, sample, variations=location)
+                self.assertEqual(len(positions), 3, sample)
+                boxes, cursor = [], 0
+                for name, advance, xoff, yoff in positions:
+                    pen = BoundsPen(gs)
+                    gs[name].draw(pen)
+                    x0, y0, x1, y1 = pen.bounds
+                    boxes.append((x0 + cursor + xoff, y0 + yoff,
+                                  x1 + cursor + xoff, y1 + yoff))
+                    cursor += advance
+                if direction == 'top':
+                    self.assertGreater(boxes[1][1], boxes[0][3], (sample, location, boxes))
+                    self.assertGreater(boxes[2][1], boxes[1][3], (sample, location, boxes))
+                else:
+                    self.assertLess(boxes[1][3], boxes[0][1], (sample, location, boxes))
+                    self.assertLess(boxes[2][3], boxes[1][1], (sample, location, boxes))
+                self.assertLessEqual(max(b[3] for b in boxes), font['OS/2'].usWinAscent)
+                self.assertGreaterEqual(min(b[1] for b in boxes), -font['OS/2'].usWinDescent)
+
     def test_math_symbols_across_family(self):
         for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
                                     (125, 0, 'Expanded'), (100, -12, 'Italic'),

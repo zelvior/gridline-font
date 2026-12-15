@@ -1,5 +1,6 @@
 import hashlib
 import json
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -96,6 +97,15 @@ class SiteTests(unittest.TestCase):
         self.assertTrue((ROOT / '.nojekyll').is_file())
         self.assertTrue((ROOT / 'cdn/gridline.css').is_file())
         self.assertTrue((ROOT / 'downloads/GridLine-Family.zip').is_file())
+
+    def test_family_proof_samples_have_no_font_fallback(self):
+        proof = (ROOT / 'docs/family-proof.html').read_text(encoding='utf-8')
+        match = re.search(r'<textarea id="text">(.*?)</textarea>', proof, re.S)
+        self.assertIsNotNone(match)
+        sample = unescape(match.group(1))
+        glyphs = json.loads((ROOT / 'sources/glyphs.json').read_text(encoding='utf-8'))['glyphs']
+        missing = {c for c in sample if not c.isspace() and c not in glyphs}
+        self.assertEqual(missing, set(), f'Default proof uses fallback glyphs: {missing}')
 
     def test_sitemap_and_cdn_examples(self):
         sitemap = ET.parse(ROOT / 'sitemap.xml')

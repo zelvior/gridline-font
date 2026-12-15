@@ -163,7 +163,7 @@ class BuildTests(unittest.TestCase):
                     self.assertAlmostEqual(a[2] - a[0], b[2] - b[0], delta=1)
                     self.assertAlmostEqual(font['hmtx'][cmap[ord(left)]][0],
                                            font['hmtx'][cmap[ord(right)]][0], delta=1)
-                for char in "+−=÷≠±∓":
+                for char in "+−=÷≠±∓×∝":
                     self.assertEqual(font['hmtx'][cmap[ord(char)]][0], 660, char)
                 for char in "−–—":
                     self.assertEqual(bounds(char)[1:4:2], (270, 340), char)
@@ -254,6 +254,31 @@ class BuildTests(unittest.TestCase):
                     pen = PointInsidePen(gs, point)
                     gs[cmap[ord(char)]].draw(pen)
                     self.assertEqual(pen.getResult(), ink, (ext, char, point))
+
+    def test_b_and_beta_counter_geometry(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                outlines = []
+                for char in 'BΒ':
+                    name = cmap[ord(char)]
+                    recorded = RecordingPen()
+                    gs[name].draw(recorded)
+                    outlines.append(recorded.value)
+                    for point, filled in (((250, 460), False), ((250, 180), False),
+                                          ((250, 310), True), ((100, 310), True)):
+                        pen = PointInsidePen(gs, point)
+                        gs[name].draw(pen)
+                        self.assertEqual(pen.getResult(), filled, (char, point))
+                self.assertEqual(*outlines)
+                # The proportional sign must keep a counter, not a filled loop.
+                for point, filled in (((220, 305), False), ((150, 305), True)):
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord('∝')]].draw(pen)
+                    self.assertEqual(pen.getResult(), filled, ('∝', point))
 
     def test_reference_tracing_is_repeatable(self):
         # Trace in a temporary copy: regeneration must not overwrite work in the repo.

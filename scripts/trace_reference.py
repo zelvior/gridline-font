@@ -178,7 +178,8 @@ def main():
     # Deliberate, editable vector corrections survive future retracing.
     refinements = json.loads(REFINEMENTS.read_text(encoding="utf-8"))
     for char, refinement in refinements.items():
-        glyphs[char] = {**glyphs[char], **refinement}
+        previous = glyphs[char]
+        glyphs[char] = {**previous, **refinement} if isinstance(previous, dict) else refinement
     # Greek capital beta is conventionally identical to Latin B.
     # Derive it after refinements so updates to B remain synchronized.
     glyphs["Β"] = dict(glyphs["B"])

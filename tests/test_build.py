@@ -88,14 +88,17 @@ class BuildTests(unittest.TestCase):
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
         refinements = json.loads((ROOT / "sources" / "refinements.json").read_text(encoding="utf-8"))
         for char, refinement in refinements.items():
-            self.assertEqual(SOURCE_DATA["glyphs"][char]["contours"], refinement["contours"])
+            for key, value in refinement.items():
+                self.assertEqual(SOURCE_DATA["glyphs"][char][key], value, (char, key))
         self.assertEqual(len(SOURCE_DATA["glyphs"]["C"]["contours"]), 1)
         for char in "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸŠŽàáâãäåæçèéêëìíîïñòóôõöøœùúûüýÿšžβ":
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
         for char in "∞∫∑√Π∂ΔΩμπ≈≤≥±∓∝∅∇△⊕⊗⊙◇◆♥♠♣♦":
-            self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
+            self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours") or
+                            SOURCE_DATA["glyphs"][char].get("polygons"), char)
         for char in r".,:;…!?¡¿·•*#/\-_—()[]{}<>«»“”’„`^%‰$¢€£¥+×÷=≠":
-            self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
+            self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours") or
+                            SOURCE_DATA["glyphs"][char].get("polygons"), char)
         self.assertEqual(SOURCE_DATA["glyphs"]["Β"], SOURCE_DATA["glyphs"]["B"])
         self.assertEqual(SOURCE_DATA["glyphs"]["µ"]["contours"],
                          SOURCE_DATA["glyphs"]["μ"]["contours"])
@@ -130,6 +133,38 @@ class BuildTests(unittest.TestCase):
                                      in zip(path, path[1:] + path[:1])) for path in contours]
                         self.assertTrue(any(area > 0 for area in areas), areas)
                         self.assertTrue(any(area < 0 for area in areas), areas)
+
+    def test_refined_punctuation_geometry(self):
+        from fontTools.pens.boundsPen import BoundsPen
+
+        for ext in ("ttf", "otf"):
+            with self.subTest(ext=ext), TTFont(self.output / f"GridLine-Regular.{ext}") as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+
+                def bounds(char):
+                    pen = BoundsPen(gs)
+                    gs[cmap[ord(char)]].draw(pen)
+                    return pen.bounds
+
+                for char, vertical in ((".", (0, 90)), (",", (-125, 90)),
+                                       (":", (0, 430)), (";", (-125, 430)),
+                                       ("!", (0, 620)), ("?", (0, 620)),
+                                       ("¡", (-140, 480)), ("¿", (-140, 480)),
+                                       ("_", (-130, -60)), ("…", (0, 90))):
+                    box = bounds(char)
+                    self.assertEqual((box[1], box[3]), vertical, char)
+                for left, right in (("(", ")"), ("[", "]"), ("/", "\\")):
+                    a, b = bounds(left), bounds(right)
+                    self.assertEqual((a[1], a[3]), (b[1], b[3]))
+                    self.assertAlmostEqual(a[2] - a[0], b[2] - b[0], delta=1)
+                    self.assertAlmostEqual(font['hmtx'][cmap[ord(left)]][0],
+                                           font['hmtx'][cmap[ord(right)]][0], delta=1)
+                for char in "+−=÷≠±∓":
+                    self.assertEqual(font['hmtx'][cmap[ord(char)]][0], 660, char)
+                for char in "−–—":
+                    self.assertEqual(bounds(char)[1:4:2], (270, 340), char)
+                self.assertLess(font['hmtx'][cmap[ord('-')]][0], font['hmtx'][cmap[ord('–')]][0])
+                self.assertLess(font['hmtx'][cmap[ord('–')]][0], font['hmtx'][cmap[ord('—')]][0])
 
     def test_reference_tracing_is_repeatable(self):
         # Trace in a temporary copy: regeneration must not overwrite work in the repo.

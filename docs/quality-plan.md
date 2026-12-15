@@ -18,6 +18,10 @@ match. In particular, its plain A and accented A have different crossbars.
   forms now use their base letter plus a shared mark; other traces still need
   individual review. Proportional spacing and shorter typographic line metrics
   reduce the former excessive padding and selection height.
+- Selected punctuation, paired brackets and arithmetic symbols have editable
+  vector refinements. Their baselines, mirrored dimensions, dash hierarchy and
+  math-sign widths are regression-tested. They are interpretations, not original
+  vector artwork, and the remaining symbols still need individual review.
 - The larger Windows descent accommodates stacked below-marks on descenders,
   which extend beyond the glyph extrema inspected by FontBakery. It triggers a
   known `family.win_ascent_and_descent` failure; typographic metrics are shorter.

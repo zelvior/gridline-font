@@ -20,8 +20,14 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m unittest discover -s tests -v
       - run: python scripts/build_font.py
+      - run: python scripts/build_webfonts.py
       - uses: actions/upload-artifact@v4
         with:
           name: GridLine-development-fonts
           path: build/GridLine-Regular.*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GridLine-webfonts
+          path: build/cdn/
           if-no-files-found: error

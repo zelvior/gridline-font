@@ -27,7 +27,17 @@ jobs:
       - name: Build release fonts
         env:
           VERSION: ${{ inputs.version }}
-        run: python scripts/build_font.py --version "$VERSION"
+        run: |
+          set -euo pipefail
+          if [[ "$VERSION" != "$(cat VERSION)" ]]; then
+            echo "Release version must match the committed VERSION file." >&2
+            exit 1
+          fi
+          python scripts/build_font.py --version "$VERSION"
+          python scripts/build_webfonts.py
+          for file in gridline.css GridLine-Regular-text.woff2 GridLine-Regular-symbols.woff2 LICENSE.txt; do
+            cmp "build/cdn/$file" "cdn/$file"
+          done
       - name: Create tag and GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,4 +54,4 @@ jobs:
           gh release create "$tag" --target "$GITHUB_SHA" \
             --title "GridLine $tag" \
             --notes "Work-in-progress font with basic ASCII, selected accented letters and symbols, basic combining-mark placement, and initial kerning pairs. Coverage and spacing are not yet complete. See README for details and licensing." \
-            build/GridLine-Regular.ttf build/GridLine-Regular.otf LICENSE
+            build/GridLine-Regular.ttf build/GridLine-Regular.otf build/cdn/GridLine-Webfonts.zip LICENSE

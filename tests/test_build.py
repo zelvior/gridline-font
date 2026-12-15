@@ -88,6 +88,10 @@ class BuildTests(unittest.TestCase):
 
         for char in string.ascii_letters + string.digits:
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
+        refinements = json.loads((ROOT / "sources" / "refinements.json").read_text(encoding="utf-8"))
+        for char, refinement in refinements.items():
+            self.assertEqual(SOURCE_DATA["glyphs"][char]["contours"], refinement["contours"])
+        self.assertEqual(len(SOURCE_DATA["glyphs"]["C"]["contours"]), 1)
         for char in "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸŠŽàáâãäåæçèéêëìíîïñòóôõöøœùúûüýÿšžβ":
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
         for char in "∞∫∑√Π∂ΔΩμπ≈≤≥±∓∝∅∇△⊕⊗⊙◇◆♥♠♣♦":
@@ -111,7 +115,7 @@ class BuildTests(unittest.TestCase):
         for ext in ("ttf", "otf"):
             with self.subTest(ext=ext), TTFont(self.output / f"GridLine-Regular.{ext}") as font:
                 glyph_set = font.getGlyphSet()
-                for char in ("O", "o", "0"):
+                for char in "BDOPQ04689aobdegp":
                     with self.subTest(char=char):
                         pen = RecordingPen()
                         glyph_set[font.getBestCmap()[ord(char)]].draw(pen)
@@ -135,7 +139,7 @@ class BuildTests(unittest.TestCase):
             for directory in ("scripts", "sources", "docs"):
                 (root / directory).mkdir()
             for relative in ("scripts/trace_reference.py", "sources/glyphs.json",
-                             "docs/specimen-reference.png"):
+                             "sources/refinements.json", "docs/specimen-reference.png"):
                 shutil.copyfile(ROOT / relative, root / relative)
             for _ in range(2):
                 subprocess.run([sys.executable, str(root / "scripts/trace_reference.py")],
@@ -144,6 +148,41 @@ class BuildTests(unittest.TestCase):
                 if _ == 0:
                     first = content
             self.assertEqual(first, content)
+
+    def test_export_quality_and_format_parity(self):
+        from fontTools.pens.areaPen import AreaPen
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.recordingPen import RecordingPen
+
+        paths = [self.output / f"GridLine-Regular.{ext}" for ext in ("ttf", "otf")]
+        with TTFont(paths[0]) as ttf, TTFont(paths[1]) as otf:
+            sets = (ttf.getGlyphSet(), otf.getGlyphSet())
+            self.assertEqual(ttf.getBestCmap(), otf.getBestCmap())
+            for name in ttf.getGlyphOrder():
+                with self.subTest(glyph=name):
+                    bounds, areas = [], []
+                    self.assertEqual(ttf["hmtx"][name], otf["hmtx"][name])
+                    for glyph_set in sets:
+                        pen = RecordingPen()
+                        glyph_set[name].draw(pen)
+                        first = last = None
+                        for operation, points in pen.value:
+                            if operation == "moveTo":
+                                first = last = points[0]
+                            elif operation == "lineTo":
+                                self.assertNotEqual(points[0], last, name)
+                                last = points[0]
+                            elif operation == "closePath":
+                                self.assertNotEqual(last, first, name)
+                        bound_pen, area_pen = BoundsPen(glyph_set), AreaPen(glyph_set)
+                        glyph_set[name].draw(bound_pen)
+                        glyph_set[name].draw(area_pen)
+                        bounds.append(bound_pen.bounds)
+                        areas.append(abs(area_pen.value))
+                    self.assertEqual(bounds[0], bounds[1])
+                    self.assertAlmostEqual(areas[0], areas[1], delta=1)
+                    if name != "space":
+                        self.assertGreater(areas[0], 0, name)
 
     def test_layout_shaping(self):
         for ext in ("ttf", "otf"):

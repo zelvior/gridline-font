@@ -12,6 +12,8 @@ from fontTools.agl import UV2AGL
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.recordingPen import RecordingPen
+from fontTools.pens.roundingPen import RoundingPen
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.transformPen import TransformPen
@@ -54,6 +56,36 @@ def outline(shape, width, clockwise):
     if paths:
         pathops.union(paths, result.getPen(), clockwise=clockwise)
     return result
+
+
+def clean_outline(path, transform):
+    """Round once and remove redundant zero-length lines before either export."""
+    recording = RecordingPen()
+    path.draw(TransformPen(RoundingPen(recording), transform))
+    cleaned = RecordingPen()
+    contour = []
+    start = last = None
+    for operation, points in recording.value:
+        if operation == "moveTo":
+            contour = [(operation, points)]
+            start = last = points[0]
+        elif operation == "lineTo":
+            if points[0] != last:
+                contour.append((operation, points))
+                last = points[0]
+        elif operation == "closePath":
+            if len(contour) > 1 and contour[-1][0] == "lineTo" and last == start:
+                contour.pop()
+            if len(contour) < 3 and all(op in ("moveTo", "lineTo") for op, _ in contour):
+                raise ValueError("Rounding produced a degenerate contour")
+            cleaned.value.extend(contour)
+            cleaned.closePath()
+        else:
+            # Preserve curve segments if the source gains curves in the future.
+            contour.append((operation, points))
+            if points:
+                last = points[-1]
+    return cleaned
 
 
 def add_layout_features(font, glyph_names, paths, advances):
@@ -189,10 +221,11 @@ def build(data, output, version, is_ttf):
                          32.5 + horizontal_padding, 0)
         else:
             transform = (HORIZONTAL_SCALE, 0, 0, 1, 91 + horizontal_padding, 0)
-        paths[name].draw(TransformPen(pen, transform))
+        cleaned = clean_outline(paths[name], transform)
+        cleaned.replay(pen)
         glyphs[name] = pen.glyph() if is_ttf else pen.getCharString()
         bounds_pen = BoundsPen(None)
-        paths[name].draw(TransformPen(bounds_pen, transform))
+        cleaned.replay(bounds_pen)
         bounds = bounds_pen.bounds
         metrics[name] = (advances[name], round(bounds[0]) if bounds else 0)
     if is_ttf:
@@ -225,7 +258,8 @@ def build(data, output, version, is_ttf):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", default="0.1.0", help="numeric release version (major.minor.patch)")
+    parser.add_argument("--version", default=(ROOT / "VERSION").read_text(encoding="utf-8").strip(),
+                        help="numeric release version (major.minor.patch; defaults to VERSION)")
     parser.add_argument("--output", type=Path, default=ROOT / "build")
     args = parser.parse_args()
     if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", args.version):

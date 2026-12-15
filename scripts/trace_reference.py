@@ -16,6 +16,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "sources" / "glyphs.json"
 IMAGE = ROOT / "docs" / "specimen-reference.png"
+REFINEMENTS = ROOT / "sources" / "refinements.json"
 UPPER_RANGES = [(70,109),(132,164),(192,225),(250,281),(309,339),
                 (367,396),(427,460),(489,520),(547,552),(578,608),
                 (637,668),(693,721),(744,780),(802,834),(856,886),
@@ -69,7 +70,7 @@ DIGIT_RANGES = [(70,103),(130,143),(171,203),(230,262),(287,320),
                 (344,375),(399,431),(454,485),(508,540),(564,596)]
 
 
-def trace(image, left, right, top, bottom, baseline, scale=20):
+def trace(image, left, right, top, bottom, baseline, scale=20, min_counter_area=2):
     # The ranges were read from the actual specimen; a two-pixel margin captures
     # faint antialiased extrema without including an adjacent character.
     x0 = left - 2
@@ -83,10 +84,12 @@ def trace(image, left, right, top, bottom, baseline, scale=20):
     # Coordinates remain in the builder's pre-horizontal-expansion units.
     min_x, max_x = int(all_x[0]), int(all_x[-1])
     shift = (560 - (max_x - min_x) * scale / 1.3) / 2
-    for contour in contours:
-        if abs(cv2.contourArea(contour)) < 2:
+    for index, contour in enumerate(contours):
+        area = abs(cv2.contourArea(contour))
+        is_counter = hierarchy[0][index][3] >= 0
+        if area < (min_counter_area if is_counter else 2):
             continue
-        vertices = cv2.approxPolyDP(contour, 0.35, True).reshape(-1, 2)
+        vertices = cv2.approxPolyDP(contour, 0.9, True).reshape(-1, 2)
         if len(vertices) < 3:
             continue
         points.append([[round(shift + (int(x) - min_x) * scale / 1.3),
@@ -104,7 +107,8 @@ def main():
     glyphs = data["glyphs"]
     original = dict(glyphs)
     for char, (left, right) in zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", UPPER_RANGES):
-        glyphs[char] = {"contours": trace(image, left, right, 220, 272, 262)}
+        glyphs[char] = {"contours": trace(image, left, right, 220, 272, 262,
+                                          min_counter_area=4)}
     for char, (left, right) in zip("abcdefghijklmnopqrstuvwxyz", LOWER_RANGES):
         # The reference already contains the lowercase slant.
         glyphs[char] = {"contours": trace(image, left, right, 335, 393, 377),
@@ -171,6 +175,10 @@ def main():
             width = max(690, round((right - left + 12) * scale / 5) * 5)
             glyphs[char] = {"contours": trace(image, left, right, top, bottom,
                                                baseline, scale), "advance": width}
+    # Deliberate, editable vector corrections survive future retracing.
+    refinements = json.loads(REFINEMENTS.read_text(encoding="utf-8"))
+    for char, refinement in refinements.items():
+        glyphs[char] = {**glyphs[char], **refinement}
     with SOURCE.open("w", encoding="utf-8") as file:
         file.write('{\n  "unitsPerEm": %d,\n  "strokeWidth": %d,\n  "advanceWidth": %d,\n  "glyphs": {\n' %
                    (data["unitsPerEm"], data["strokeWidth"], data["advanceWidth"]))

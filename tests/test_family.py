@@ -151,7 +151,7 @@ class FamilyTests(unittest.TestCase):
         self.assertLess(font['hmtx'][cmap[ord('I')]][0], 400)
         # For these variants the initial contours must be the exact base
         # translated horizontally, not separately traced substitute letters.
-        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë"), ("o", "ö"), ("o", "ó"), ("O", "Ö"), ("O", "Ó"), ("Z", "Ž")):
+        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë"), ("o", "ö"), ("o", "ó"), ("O", "Ö"), ("O", "Ó"), ("Z", "Ž"), ("Y", "Ý"), ("Y", "Ÿ")):
             base = glyf[cmap[ord(plain)]]
             variant = glyf[cmap[ord(accented)]]
             count = len(base.coordinates)
@@ -247,6 +247,48 @@ class FamilyTests(unittest.TestCase):
                         pen = PointInsidePen(gs, point)
                         gs[font.getBestCmap()[ord(char)]].draw(pen)
                         self.assertEqual(pen.getResult(), ink, (char, point))
+
+    def test_diagonal_capitals_and_interpolated_geometry(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        # Regular outline coordinates after sidebearing normalization. These
+        # probes avoid edges and expose broken joins, collapsed arms and bowls.
+        points = {
+            'K': [((100, 310), True), ((500, 310), False)],
+            'M': [((100, 310), True), ((369, 200), True), ((369, 450), False)],
+            'V': [((414, 100), True), ((414, 450), False)],
+            'W': [((499, 500), True), ((499, 250), False), ((310, 70), True)],
+            'X': [((414, 310), True), ((414, 550), False)],
+            'Y': [((414, 100), True), ((414, 550), False)],
+        }
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'),
+                  (125, -12, 'ExpandedItalic'))
+        variable = self.out / 'GridLine-Variable.ttf'
+
+        def check_glyphs(font, width, slant, location=None):
+            gs = font.getGlyphSet(location=location)
+            cmap = font.getBestCmap()
+            for char, tests in points.items():
+                glyph = gs[cmap[ord(char)]]
+                bounds = BoundsPen(gs)
+                glyph.draw(bounds)
+                self.assertEqual((bounds.bounds[1], bounds.bounds[3]), (0, 620), char)
+                for (x, y), ink in tests:
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    glyph.draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point, width, slant))
+
+        for width, slant, style in styles:
+            for ext in ('ttf', 'otf'):
+                with self.subTest(style=style, ext=ext), TTFont(self.out / f'GridLine-{style}.{ext}') as font:
+                    check_glyphs(font, width, slant)
+            self.assertEqual(shape(self.out / f'GridLine-{style}.ttf', 'KMVWXY ÝŸ'),
+                             shape(variable, 'KMVWXY ÝŸ', variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                check_glyphs(font, width, slant, {'wdth': width, 'slnt': slant})
 
     def test_stacked_mark_placement_and_windows_headroom(self):
         # Inspect shaped positions, not only the presence of GPOS tables. Glyph

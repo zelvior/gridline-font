@@ -91,6 +91,15 @@ class BuildTests(unittest.TestCase):
             for key, value in refinement.items():
                 self.assertEqual(SOURCE_DATA["glyphs"][char][key], value, (char, key))
         self.assertEqual(len(SOURCE_DATA["glyphs"]["C"]["contours"]), 1)
+        # V mirrors A's unbarred outer contour at the common cap height.
+        a = SOURCE_DATA['glyphs']['A']['contours'][0]
+        v = SOURCE_DATA['glyphs']['V']['contours'][0]
+        self.assertEqual({(x, 620 - y) for x, y in a}, {tuple(point) for point in v})
+        # The other diagonal capitals are horizontally balanced in source space.
+        for char in 'MVWXY':
+            contour = SOURCE_DATA['glyphs'][char]['contours'][0]
+            self.assertEqual({(560 - x, y) for x, y in contour},
+                             {tuple(point) for point in contour}, char)
         for base, slashed in (("O", "Ø"), ("o", "ø")):
             self.assertEqual(SOURCE_DATA["glyphs"][base]["contours"],
                              SOURCE_DATA["glyphs"][slashed]["contours"])

@@ -144,7 +144,7 @@ class WebFontTests(unittest.TestCase):
                 {'wdth': 87, 'slnt': -6})
             for location in locations:
                 with TTFont(full) as original, TTFont(subset) as web:
-                    for char in 'ABΒβCDEFGHIJLNSTUZŽbdhfkijltvwx':
+                    for char in 'ABΒβCDEFGHIJKLMNSTUVWXYZÝŸŽbdhfkijltvwx':
                         with self.subTest(face=face, location=location, char=char):
                             paths = []
                             for font in (original, web):

@@ -171,6 +171,11 @@ def main():
     for char, refinement in refinements.items():
         previous = glyphs[char]
         glyphs[char] = {**previous, **refinement} if isinstance(previous, dict) else refinement
+    # Keep these currency symbols in step with their related capital forms.
+    # The editable bars are applied above; final base contours are borrowed only
+    # after all refinements, so future S/C edits cannot leave them behind.
+    for char, base in (("$", "S"), ("€", "C")):
+        glyphs[char] = {**glyphs[char], "contours": glyphs[base]["contours"]}
     # Slashed O is not canonically decomposable. Build it from the final O/o
     # contours, after refinements and after the diacritics-panel tracing, so
     # related letters keep matching proportions and base shapes on retrace.

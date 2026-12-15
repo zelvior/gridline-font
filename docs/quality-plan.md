@@ -35,8 +35,10 @@ match. In particular, its plain A and accented A have different crossbars.
   symbols and the related Δ/△/∇ triangles have editable vector refinements.
   Their baselines, mirrored dimensions, dash hierarchy, math-sign widths and
   open counters are regression-tested. Multiplication and proportional signs
-  now use the common math-sign width. They are interpretations, not original
-  vector artwork, and the remaining symbols still need individual review.
+  now use the common math-sign width. Currency signs, percent/per-mille, hash
+  and section signs have been redrawn; dollar and euro reuse final S/C contours.
+  They are interpretations, not original vector artwork, and the remaining
+  symbols still need individual review.
 - The larger Windows descent accommodates stacked below-marks on descenders,
   which extend beyond the glyph extrema inspected by FontBakery. It triggers a
   known `family.win_ascent_and_descent` failure; typographic metrics are shorter.
@@ -98,9 +100,9 @@ full FontBakery pass or a production-readiness certification:
 - The Regular universal profile flags Windows descent as excessive compared
   with unpositioned glyph bounds. This extra clipping headroom accommodates
   tested stacked marks on descenders, which FontBakery's check cannot see.
-- The Regular universal profile warns about unusual contour counts in dollar
-  and section signs; these still require visual review. The math-sign width
-  warning has been eliminated and is no longer allowed by the regression guard.
+- The math-sign width and contour-count warnings have been eliminated and are
+  no longer allowed by the regression guard. Other glyphs still need visual
+  review; a clean warning count does not prove their designs are finished.
 
 FontBakery does not determine aesthetic quality. The family still needs the
 missing weight masters, optical and spacing corrections, complete coverage,

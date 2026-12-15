@@ -17,7 +17,6 @@ KNOWN_FAILURES = {("opentype.code_pages", "no-code-pages")}
 KNOWN_UNIVERSAL_FAILURES = {("family.win_ascent_and_descent", "descent")}
 KNOWN_UNIVERSAL_WARNINGS = {
     ("caps_vertically_centered", "vertical-metrics-not-centered"),
-    ("contour_count", "contour-count"),
 }
 
 

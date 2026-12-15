@@ -154,6 +154,28 @@ class WebFontTests(unittest.TestCase):
                                 paths.append(pen.value)
                             self.assertEqual(*paths)
 
+    def test_currency_outlines_survive_web_subsetting(self):
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for face, full in (('Regular', self.full), ('Variable', self.variable)):
+            subset = self.site / f'GridLine-{face}-text.woff2'
+            locations = ({},) if face == 'Regular' else (
+                {'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12}, {'wdth': 87, 'slnt': -6})
+            for location in locations:
+                with TTFont(full) as original, TTFont(subset) as web:
+                    for char in '$€£¥¢%‰#§':
+                        with self.subTest(face=face, location=location, char=char):
+                            paths = []
+                            for font in (original, web):
+                                gs = font.getGlyphSet(location=location or None)
+                                pen = RecordingPen()
+                                gs[font.getBestCmap()[ord(char)]].draw(pen)
+                                paths.append(pen.value)
+                            self.assertEqual(*paths)
+                    full_shape = shape(full, '$€£¥¢%‰#§', location)
+                    web_shape = shape(subset, '$€£¥¢%‰#§', location)
+                    self.assertEqual([g[1:] for g in full_shape], [g[1:] for g in web_shape])
+
     def test_dotless_marks_survive_web_subsetting(self):
         text = self.site / 'GridLine-Regular-text.woff2'
         variable_text = self.site / 'GridLine-Variable-text.woff2'

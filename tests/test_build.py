@@ -280,6 +280,39 @@ class BuildTests(unittest.TestCase):
                     gs[cmap[ord('∝')]].draw(pen)
                     self.assertEqual(pen.getResult(), filled, ('∝', point))
 
+    def test_currency_and_percentage_symbol_geometry(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+        from fontTools.pens.recordingPen import RecordingPen
+
+        source = SOURCE_DATA['glyphs']
+        self.assertEqual(source['$']['contours'], source['S']['contours'])
+        self.assertEqual(source['€']['contours'], source['C']['contours'])
+        expected = {'$': (-70, 690, 3), '€': (0, 620, 1), '£': (0, 620, 1),
+                    '¥': (0, 620, 1), '¢': (-65, 585, 2), '%': (0, 620, 5),
+                    '‰': (0, 620, 7), '#': (0, 620, 2), '§': (-43, 663, 2)}
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char, (bottom, top, count) in expected.items():
+                    name = cmap[ord(char)]
+                    pen, record = BoundsPen(gs), RecordingPen()
+                    gs[name].draw(pen)
+                    gs[name].draw(record)
+                    self.assertEqual((pen.bounds[1], pen.bounds[3]), (bottom, top), char)
+                    self.assertEqual(sum(op == 'moveTo' for op, _ in record.value), count, char)
+                for char, points in {
+                    '%': (((167, 485), False), ((492, 135), False), ((167, 600), True)),
+                    '‰': (((167, 485), False), ((492, 135), False), ((726, 135), False),
+                          ((726, 250), True)),
+                    # No checkerboard holes at the intersections of yen bars.
+                    '¥': (((350, 190), True), ((350, 290), True),
+                          ((150, 190), True), ((150, 290), True))}.items():
+                    for point, filled in points:
+                        pen = PointInsidePen(gs, point)
+                        gs[cmap[ord(char)]].draw(pen)
+                        self.assertEqual(pen.getResult(), filled, (char, point))
+
     def test_reference_tracing_is_repeatable(self):
         # Trace in a temporary copy: regeneration must not overwrite work in the repo.
         with tempfile.TemporaryDirectory() as temp:
@@ -297,6 +330,18 @@ class BuildTests(unittest.TestCase):
                     first = content
             self.assertEqual(first, content)
             self.assertEqual(first, (ROOT / "sources/glyphs.json").read_bytes())
+            # Currency glyphs must follow later edits to their shared bases.
+            refinements_path = root / 'sources/refinements.json'
+            refinements = json.loads(refinements_path.read_text(encoding='utf-8'))
+            for char in 'SC':
+                refinements[char]['contours'][0][0][0] -= 5
+            refinements_path.write_text(json.dumps(refinements, ensure_ascii=False), encoding='utf-8')
+            subprocess.run([sys.executable, str(root / 'scripts/trace_reference.py')], check=True)
+            updated = json.loads((root / 'sources/glyphs.json').read_text(encoding='utf-8'))['glyphs']
+            self.assertEqual(updated['$']['contours'], updated['S']['contours'])
+            self.assertEqual(updated['€']['contours'], updated['C']['contours'])
+            self.assertNotEqual(updated['S']['contours'], SOURCE_DATA['glyphs']['S']['contours'])
+            self.assertNotEqual(updated['C']['contours'], SOURCE_DATA['glyphs']['C']['contours'])
 
     def test_export_quality_and_format_parity(self):
         from fontTools.pens.areaPen import AreaPen

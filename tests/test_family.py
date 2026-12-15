@@ -237,6 +237,39 @@ class FamilyTests(unittest.TestCase):
                 self.assertLessEqual(max(b[3] for b in boxes), font['OS/2'].usWinAscent)
                 self.assertGreaterEqual(min(b[1] for b in boxes), -font['OS/2'].usWinDescent)
 
+    def test_currency_and_percentage_symbols_across_family(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic'))
+        variable_path = self.out / 'GridLine-Variable.ttf'
+        for width, slant, style in styles:
+            path = self.out / f'GridLine-{style}.ttf'
+            with self.subTest(style=style), TTFont(path) as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char, count in (('$', 3), ('€', 1), ('£', 1), ('¥', 1),
+                                    ('¢', 2), ('%', 5), ('‰', 7), ('#', 2), ('§', 2)):
+                    self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, count, char)
+                for char, point, filled in (('%', (167, 485), False), ('%', (492, 135), False),
+                                             ('‰', (726, 135), False), ('¥', (350, 190), True)):
+                    x, y = point
+                    transformed = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, transformed)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), filled, (char, transformed))
+                self.assertEqual(shape(path, '$€£¥¢ %‰#§'),
+                                 shape(variable_path, '$€£¥¢ %‰#§',
+                                       variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable_path) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                gs = font.getGlyphSet(location={'wdth': width, 'slnt': slant})
+                for char, (x, y), filled in (('%', (167, 485), False), ('‰', (726, 135), False),
+                                             ('¥', (350, 190), True)):
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[font.getBestCmap()[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), filled, (char, width, slant))
+
     def test_math_symbols_across_family(self):
         for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
                                     (125, 0, 'Expanded'), (100, -12, 'Italic'),

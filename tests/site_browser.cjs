@@ -38,7 +38,14 @@ const server = http.createServer((req, res) => {
       });
       assert(await page.evaluate(() => document.fonts.check('16px "GridLine"')));
       assert(await page.evaluate(() => document.fonts.check('16px "GridLine Variable"')));
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${label}: horizontal overflow`);
+      const layout = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        elements: [...document.querySelectorAll('body *')].map(el => ({
+          tag: el.tagName, cls: el.className, text: (el.textContent || '').trim().slice(0, 55),
+          right: Math.round(el.getBoundingClientRect().right), width: el.clientWidth, scroll: el.scrollWidth
+        })).filter(el => el.right > window.innerWidth + 1 || (el.width && el.scroll > el.width + 1)).slice(0, 25)
+      }));
+      assert.equal(layout.overflow <= 0, true, `${label}: horizontal overflow ${JSON.stringify(layout)}`);
       assert.match(await page.title(), /GridLine/);
       await page.screenshot({path:path.join(root, `build/site-screenshots/${label}.png`), fullPage:true});
       await page.locator('#type-input').fill('YOUR TEXT');

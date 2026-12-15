@@ -71,12 +71,12 @@
       <div class="tester">
         <div class="tester-top"><span><span class="tester-dot"></span> LIVE TYPE TESTER</span><button type="button" id="reset-test">RESET ↺</button></div>
         <label class="sr-only" for="type-input">Type your own text</label>
-        <textarea id="type-input" spellcheck="false" maxlength="200" aria-describedby="tester-help">The future is
+        <textarea id="type-input" spellcheck="false" maxlength="200" aria-describedby="tester-help" rows="3">The future is
 looking sharp.</textarea>
-        <div class="tester-bottom"><span id="tester-help">TYPE SOMETHING ABOVE · UP TO 200 CHARACTERS</span><span>GRIDLINE VARIABLE / 001</span></div>
+        <div class="tester-bottom"><span id="tester-help"><span id="character-count">28 / 200</span> CHARACTERS</span><span>GRIDLINE VARIABLE / 001</span></div>
       </div>
       <div class="controls" aria-label="Type tester controls">
-        <label>SIZE <output id="size-output" for="size-range">64 PX</output><input id="size-range" type="range" min="28" max="112" value="64" step="1"></label>
+        <label>SIZE <output id="size-output" for="size-range">48 PX</output><input id="size-range" type="range" min="28" max="112" value="48" step="1"></label>
         <label>WIDTH <output id="width-output" for="width-range">100%</output><input id="width-range" type="range" min="75" max="125" value="100" step="1"></label>
         <label>SLANT <output id="slant-output" for="slant-range">0°</output><input id="slant-range" type="range" min="-12" max="0" value="0" step="1"></label>
         <div class="feature-controls"><label class="caps-control"><input type="checkbox" id="small-caps"> <span>SMALL CAPS <small>PROVISIONAL</small></span></label><label class="caps-control"><input type="checkbox" id="tabular-nums"> <span>TABULAR NUMBERS <small>EVEN WIDTH</small></span></label></div>
@@ -86,8 +86,8 @@ looking sharp.</textarea>
   </section>
   <section class="glyph-section section wrap" id="glyphs">
     <div class="section-index"><span>03 / THE DETAILS</span><span>THE WHOLE PICTURE ↗</span></div>
-    <div class="glyph-grid"><div><span class="eyebrow"><span class="tiny-line"></span> BUILT CHARACTER BY CHARACTER</span><h2>THE BEAUTY<br>IS IN THE<br><span class="outline">DETAILS.</span></h2><p>Sharp corners. Distinctive forms. A set of characters ready to give your next idea its own voice.</p><a class="arrow-link" href="sources/specimen-coverage.json">VIEW COVERAGE <span aria-hidden="true">↗</span></a></div><div class="glyph-card"><div class="glyph-card-top"><span>GRIDLINE / REGULAR</span><span>01—03</span></div><div class="glyph-sample">Aa<span>✳</span></div><p class="glyph-caption">THE SHAPES BEHIND THE STORY</p><div class="glyph-divider"></div><div class="glyph-alphabet">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 &amp;!?@#%+−×÷∞</div></div></div>
-    <div class="limitations"><span class="limitations-label">A NOTE ON COVERAGE ↗</span><p>GridLine is still in development. It supports basic ASCII and selected accented letters and symbols—not every language or character. Some glyphs and spacing still need refinement.</p></div>
+    <div class="glyph-grid"><div><span class="eyebrow"><span class="tiny-line"></span> BUILT CHARACTER BY CHARACTER</span><h2>THE BEAUTY<br>IS IN THE<br><span class="outline">DETAILS.</span></h2><p>Sharp corners. Distinctive forms. A set of characters ready to give your next idea its own voice.</p><a class="arrow-link" href="#coverage-note">VIEW COVERAGE <span aria-hidden="true">↗</span></a></div><div class="glyph-card"><div class="glyph-card-top"><span>GRIDLINE / REGULAR</span><span>01—03</span></div><div class="glyph-sample">Aa<span>✳</span></div><p class="glyph-caption">THE SHAPES BEHIND THE STORY</p><div class="glyph-divider"></div><div class="glyph-alphabet">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 &amp;!?@#%+−×÷∞</div></div></div>
+    <div class="limitations" id="coverage-note"><span class="limitations-label">A NOTE ON COVERAGE ↗</span><p>GridLine is still in development. It supports basic ASCII and selected accented letters and symbols—not every language or character. Some glyphs and spacing still need refinement. <a href="sources/specimen-coverage.json">View the specimen coverage data</a>.</p></div>
   </section>
   <section class="styles-section section wrap" id="styles">
     <div class="section-index"><span>04 / THE FAMILY</span><span>SAME DNA, DIFFERENT ENERGY ↗</span></div>

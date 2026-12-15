@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
   try {
     browser = await chromium.launch({executablePath, args:['--no-sandbox'], headless:true});
     fs.mkdirSync(path.join(root, 'build/site-screenshots'), {recursive:true});
-    for (const [label, viewport] of [['desktop', {width:1440,height:900}], ['mobile', {width:390,height:844}]]) {
+    for (const [label, viewport] of [['desktop', {width:1440,height:900}], ['tablet', {width:768,height:1024}], ['mobile', {width:390,height:844}], ['narrow', {width:320,height:720}]]) {
       const page = await browser.newPage({viewport, deviceScaleFactor:1});
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -70,6 +70,23 @@ const server = http.createServer((req, res) => {
       });
       assert(headline.left >= headline.heroLeft && headline.right <= headline.heroRight + 1,
              `${label}: headline is clipped ${JSON.stringify(headline)}`);
+      const initialTester = await page.locator('#type-input').evaluate(el => ({
+        clientHeight: el.clientHeight, scrollHeight: el.scrollHeight,
+        fontSize: parseFloat(getComputedStyle(el).fontSize)
+      }));
+      assert(initialTester.scrollHeight <= initialTester.clientHeight + 1,
+             `${label}: initial sample is clipped ${JSON.stringify(initialTester)}`);
+      assert.equal(initialTester.fontSize, viewport.width <= 650 ? 38 : 64);
+      assert.equal((await page.locator('#character-count').textContent()).trim(), '28 / 200');
+      await page.locator('#type-input').fill('Long text '.repeat(20));
+      assert.equal((await page.locator('#character-count').textContent()).trim(), '200 / 200');
+      const longTester = await page.locator('#type-input').evaluate(el => ({
+        height: el.getBoundingClientRect().height, scrollHeight: el.scrollHeight
+      }));
+      assert(longTester.height <= viewport.height * 0.65 + 3,
+             `${label}: tester grows past its viewport cap ${JSON.stringify(longTester)}`);
+      await page.locator('#reset-test').click();
+      assert.equal((await page.locator('#character-count').textContent()).trim(), '28 / 200');
       const download = await page.request.get(origin + '/gridline-font/downloads/GridLine-Family.zip');
       assert.equal(download.status(), 200);
       assert.match(download.headers()['content-type'], /application\/zip/);

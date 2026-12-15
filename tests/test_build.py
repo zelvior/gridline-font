@@ -230,6 +230,31 @@ class BuildTests(unittest.TestCase):
                         glyphs[name].draw(pen)
                         self.assertEqual(pen.getResult(), filled, (ext, char, point))
 
+    def test_reviewed_latin_letterforms(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char in 'ACEFGIHNSTUbdhfkilt':
+                    pen = BoundsPen(gs)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual((pen.bounds[1], pen.bounds[3]), (0, 620), char)
+                for char in 'vwx':
+                    pen = BoundsPen(gs)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual((pen.bounds[1], pen.bounds[3]), (0, 500), char)
+                # A has a crossbar and an open counter. G is distinguishable
+                # from C and has no diagonal slash across its counter.
+                for char, point, ink in (('A', (414, 230), True), ('A', (414, 340), False),
+                                         ('C', (400, 310), False), ('G', (400, 310), True),
+                                         ('G', (220, 430), False), ('i', (140, 580), True),
+                                         ('i', (140, 520), False)):
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (ext, char, point))
+
     def test_reference_tracing_is_repeatable(self):
         # Trace in a temporary copy: regeneration must not overwrite work in the repo.
         with tempfile.TemporaryDirectory() as temp:

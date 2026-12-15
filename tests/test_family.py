@@ -163,6 +163,21 @@ class FamilyTests(unittest.TestCase):
             # Accents replace rather than duplicate the dot on lowercase i.
             self.assertEqual(glyf[cmap[ord(accented)]].numberOfContours, 3 if accented == "ï" else 2, accented)
 
+    def test_reviewed_letters_across_styles(self):
+        for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
+                                    (125, 0, 'Expanded'), (100, -12, 'Italic'),
+                                    (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic')):
+            with self.subTest(style=style):
+                path = self.out / f'GridLine-{style}.ttf'
+                self.assertEqual(shape(path, 'AG The future is looking sharp.'),
+                                 shape(self.out / 'GridLine-Variable.ttf',
+                                       'AG The future is looking sharp.',
+                                       variations={'wdth': width, 'slnt': slant}))
+                with TTFont(path) as font:
+                    cmap = font.getBestCmap()
+                    for char in 'Aij':
+                        self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, 2, char)
+
     def test_math_symbols_across_family(self):
         for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
                                     (125, 0, 'Expanded'), (100, -12, 'Italic'),

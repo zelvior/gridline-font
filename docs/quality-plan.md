@@ -22,9 +22,12 @@ match. In particular, its plain A and accented A have different crossbars.
 - Figures are scaled uniformly to the common 620-unit cap height; proportional
   figures are the default, with a `tnum` alternate for equal-width digits.
   Static, variable and web subsets are checked for shaping and alignment.
-- Capital A is aligned to the common cap height. Slashed Ø/ø derive from the
+- Capital A has a crossbar for readability and is aligned to the common cap height. Slashed Ø/ø derive from the
   finished O/o shapes, with matching kerning classes and tested open counters;
   this deliberately resolves inconsistencies in the reference's separate traces.
+- The C/E/F/G/H/I/N/S/T/U capitals and b/d/f/h/i/j/k/l/t/v/w/x lowercase have editable
+  corrections for legibility, ascender height, dots or distorted traced strokes.
+  These are first-pass redraws, not a comprehensive type-design review.
 - Selected punctuation, paired brackets, comparison signs, circled arithmetic
   symbols and the related Δ/△/∇ triangles have editable vector refinements.
   Their baselines, mirrored dimensions, dash hierarchy, math-sign widths and

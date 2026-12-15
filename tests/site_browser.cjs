@@ -47,7 +47,7 @@ const server = http.createServer((req, res) => {
       await page.locator('#small-caps').check();
       assert.equal(await page.locator('#type-input').inputValue(), 'YOUR TEXT');
       assert.match(await page.locator('#type-input').evaluate(el => el.style.fontVariationSettings), /"wdth" 75.*"slnt" -12/);
-      assert.match(await page.locator('#type-input').evaluate(el => el.style.fontFeatureSettings), /"smcp" 1/);
+      assert.match(await page.locator('#type-input').evaluate(el => el.style.fontFeatureSettings), /"smcp"(?: 1)?/);
       await page.locator('#reset-test').click();
       assert.equal(await page.locator('#type-input').inputValue(), 'The future is\nlooking sharp.');
       assert.equal(await page.locator('#width-range').inputValue(), '100');

@@ -22,6 +22,9 @@ match. In particular, its plain A and accented A have different crossbars.
 - Figures are scaled uniformly to the common 620-unit cap height; proportional
   figures are the default, with a `tnum` alternate for equal-width digits.
   Static, variable and web subsets are checked for shaping and alignment.
+- Capital A is aligned to the common cap height. Slashed Ø/ø derive from the
+  finished O/o shapes, with matching kerning classes and tested open counters;
+  this deliberately resolves inconsistencies in the reference's separate traces.
 - Selected punctuation, paired brackets and arithmetic symbols have editable
   vector refinements. Their baselines, mirrored dimensions, dash hierarchy and
   math-sign widths are regression-tested. They are interpretations, not original

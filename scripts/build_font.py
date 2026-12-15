@@ -215,10 +215,13 @@ def add_layout_features(font, glyph_names, bounds_by_name, advances, smallcaps, 
     kern_classes = {base: [] for base in bases}
     for char, name in glyph_names.items():
         decomposed = unicodedata.normalize("NFD", char)
-        if decomposed[0] in kern_classes and (
+        # Slashed O/o are independent Unicode letters, not NFD compositions,
+        # but their base outlines share O/o's kerning classes.
+        base = {"Ø": "O", "ø": "o"}.get(char, decomposed[0])
+        if base in kern_classes and (
                 len(decomposed) == 1 or
                 all(unicodedata.category(mark).startswith("M") for mark in decomposed[1:])):
-            kern_classes[decomposed[0]].append(name)
+            kern_classes[base].append(name)
     for base in sorted(kern_classes):
         lines.append(f"@K_{ord(base):04X} = [{' '.join(kern_classes[base])}];")
     lines.append("feature kern {")

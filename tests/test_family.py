@@ -163,6 +163,30 @@ class FamilyTests(unittest.TestCase):
             # Accents replace rather than duplicate the dot on lowercase i.
             self.assertEqual(glyf[cmap[ord(accented)]].numberOfContours, 3 if accented == "ï" else 2, accented)
 
+    def test_cap_a_and_slashed_o_consistency(self):
+        variable = self.out / 'GridLine-Variable.ttf'
+        for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
+                                    (125, 0, 'Expanded'), (100, -12, 'Italic'),
+                                    (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic')):
+            ttf_path = self.out / f'GridLine-{style}.ttf'
+            with self.subTest(style=style), TTFont(ttf_path) as font:
+                glyphs = font.getGlyphSet()
+                cap = BoundsPen(glyphs)
+                glyphs['A'].draw(cap)
+                self.assertEqual((cap.bounds[1], cap.bounds[3]), (0, 620))
+                # Each slashed O must retain two open counters in all masters.
+                for name in ('Oslash', 'oslash', 'Oslash.sc'):
+                    self.assertEqual(font['glyf'][name].numberOfContours, 3, name)
+                self.assertEqual([g[0] for g in shape(ttf_path, 'Øø', {'smcp': True, 'c2sc': True})],
+                                 ['Oslash.sc', 'Oslash.sc'])
+                for plain, slashed in (('OT', 'ØT'), ('OV', 'ØV'), ('To', 'Tø')):
+                    def adjustment(text):
+                        return (sum(g[1] for g in shape(ttf_path, text, {'kern': False})) -
+                                sum(g[1] for g in shape(ttf_path, text)))
+                    self.assertEqual(adjustment(plain), adjustment(slashed))
+                    self.assertEqual(shape(ttf_path, slashed), shape(variable, slashed, variations={
+                        'wdth': width, 'slnt': slant}))
+
     def test_cap_height_figures_and_tabular_numbers(self):
         digits = '0123456789'
         variable = self.out / 'GridLine-Variable.ttf'

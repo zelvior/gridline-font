@@ -91,6 +91,10 @@ class BuildTests(unittest.TestCase):
             for key, value in refinement.items():
                 self.assertEqual(SOURCE_DATA["glyphs"][char][key], value, (char, key))
         self.assertEqual(len(SOURCE_DATA["glyphs"]["C"]["contours"]), 1)
+        for base, slashed in (("O", "Ø"), ("o", "ø")):
+            self.assertEqual(SOURCE_DATA["glyphs"][base]["contours"],
+                             SOURCE_DATA["glyphs"][slashed]["contours"])
+            self.assertEqual(len(SOURCE_DATA["glyphs"][slashed]["strokes"]), 1)
         for char in "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸŠŽàáâãäåæçèéêëìíîïñòóôõöøœùúûüýÿšžβ":
             self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
         for char in "∞∫∑√Π∂ΔΩμπ≈≤≥±∓∝∅∇△⊕⊗⊙◇◆♥♠♣♦":
@@ -245,7 +249,8 @@ class BuildTests(unittest.TestCase):
                 # Accented forms inherit their base letter's kerning. Test both
                 # precomposed and decomposed inputs, as well as either side.
                 for text, adjustment in (("ÁV", 117), ("A\u0301V", 117),
-                                         ("Tö", 98), ("Ýa", 78)):
+                                         ("Tö", 98), ("Ýa", 78),
+                                         ("Tø", 98), ("ØV", 52), ("ØT", 46)):
                     with self.subTest(text=text):
                         _, kerned = shape(text)
                         _, unkerned = shape(text, {"kern": False})
@@ -260,18 +265,19 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(len(glyphs), 2)
                 self.assertNotEqual(glyphs[1].codepoint, 0)
                 self.assertEqual(positions[1].x_advance, 0)
-                # The mark's fallback outline is already above the baseline;
-                # GPOS raises it further to clear the cap's apex.
-                self.assertGreater(positions[1].y_offset, 0)
-                # The mark's ink center must be near the base's advance center,
-                # even though proportional spacing changes its GPOS x offset.
-                mark_name = TTFont(self.output / f"GridLine-Regular.{ext}").getGlyphName(glyphs[1].codepoint)
+                # Check positioned ink bounds rather than offset sign: the
+                # fallback mark may start above or below the final anchor.
                 with TTFont(self.output / f"GridLine-Regular.{ext}") as built:
                     from fontTools.pens.boundsPen import BoundsPen
                     gs = built.getGlyphSet()
-                    pen = BoundsPen(gs)
-                    gs[mark_name].draw(pen)
-                    center = positions[0].x_advance + positions[1].x_offset + (pen.bounds[0] + pen.bounds[2]) / 2
+                    pens = []
+                    for item in glyphs:
+                        pen = BoundsPen(gs)
+                        gs[built.getGlyphName(item.codepoint)].draw(pen)
+                        pens.append(pen)
+                    self.assertGreaterEqual(pens[1].bounds[1] + positions[1].y_offset,
+                                            pens[0].bounds[3] + 50)
+                    center = positions[0].x_advance + positions[1].x_offset + (pens[1].bounds[0] + pens[1].bounds[2]) / 2
                     self.assertAlmostEqual(center, positions[0].x_advance / 2, delta=2)
 
     def test_stacked_mark_positioning(self):

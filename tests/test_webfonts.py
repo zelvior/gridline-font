@@ -96,7 +96,7 @@ class WebFontTests(unittest.TestCase):
     def test_subsets_preserve_shaping(self):
         text = self.site / "GridLine-Regular-text.woff2"
         symbols = self.site / "GridLine-Regular-symbols.woff2"
-        for sample in ("AV", "ÁV", "A\u0301V", "x\u0301\u0304", "Tö", "μ", "¡Hola! (2+3=5) …"):
+        for sample in ("AV", "ÁV", "A\u0301V", "x\u0301\u0304", "Tö", "μ", "¡Hola! (2+3=5) …", "Tø ØV"):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(text, sample))
         for sample in ("∞⊕", "♥♠♣♦", "−≠∓"):

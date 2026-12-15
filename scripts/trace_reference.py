@@ -137,15 +137,6 @@ def main():
         glyphs[char] = {"contours": contours, "strokes": accent_strokes}
         if parts[0].islower():
             glyphs[char]["no_auto_slant"] = True
-    # Slashed O is not a canonical Unicode decomposition.
-    original_o = original["O"]
-    slashed = original["Ø"]
-    slash = slashed.get("strokes", []) if isinstance(slashed, dict) else slashed[len(original_o):]
-    glyphs["Ø"] = {"contours": glyphs["O"]["contours"], "strokes": slash}
-    original_o, slashed = original["o"], original["ø"]
-    slash = slashed.get("strokes", []) if isinstance(slashed, dict) else slashed[len(original_o):]
-    glyphs["ø"] = {"contours": glyphs["o"]["contours"], "strokes": slash,
-                   "no_auto_slant": True}
     # The diacritics panel uses a smaller rendering and some different letter
     # shapes; normalize cap/x-height while preserving its displayed designs.
     for char, (left, right) in zip(SPECIAL_UPPER, SPECIAL_UPPER_RANGES, strict=True):
@@ -180,6 +171,12 @@ def main():
     for char, refinement in refinements.items():
         previous = glyphs[char]
         glyphs[char] = {**previous, **refinement} if isinstance(previous, dict) else refinement
+    # Slashed O is not canonically decomposable. Build it from the final O/o
+    # contours, after refinements and after the diacritics-panel tracing, so
+    # related letters keep matching proportions and base shapes on retrace.
+    glyphs["Ø"] = {"contours": glyphs["O"]["contours"], **refinements["Ø"]}
+    glyphs["ø"] = {"contours": glyphs["o"]["contours"], "no_auto_slant": True,
+                   **refinements["ø"]}
     # Greek capital beta is conventionally identical to Latin B.
     # Derive it after refinements so updates to B remain synchronized.
     glyphs["Β"] = dict(glyphs["B"])

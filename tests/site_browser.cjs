@@ -67,4 +67,9 @@ const server = http.createServer((req, res) => {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
   }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(error => {
+  console.error(error);
+  // Expose actionable diagnostics in GitHub's check annotations as well as logs.
+  if (process.env.GITHUB_ACTIONS) console.log('::error title=Site browser test::' + String(error.stack || error).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A'));
+  process.exitCode = 1;
+});

@@ -176,6 +176,10 @@ def main():
     # after all refinements, so future S/C edits cannot leave them behind.
     for char, base in (("$", "S"), ("€", "C")):
         glyphs[char] = {**glyphs[char], "contours": glyphs[base]["contours"]}
+    # Related lowercase bowls share o's final contour geometry. The stem and
+    # descender polygons above remain independent editable refinements.
+    for char in "bdpqg":
+        glyphs[char] = {**glyphs[char], "contours": glyphs["o"]["contours"]}
     # Slashed O is not canonically decomposable. Build it from the final O/o
     # contours, after refinements and after the diacritics-panel tracing, so
     # related letters keep matching proportions and base shapes on retrace.

@@ -313,6 +313,33 @@ class BuildTests(unittest.TestCase):
                         gs[cmap[ord(char)]].draw(pen)
                         self.assertEqual(pen.getResult(), filled, (char, point))
 
+    def test_related_lowercase_bowls_have_open_counters(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        glyphs = SOURCE_DATA['glyphs']
+        for char in 'bdpqgø':
+            self.assertEqual(glyphs[char]['contours'], glyphs['o']['contours'], char)
+        expected_y = {'o': (0, 500), 'b': (0, 620), 'd': (0, 620),
+                      'p': (-220, 500), 'q': (-220, 500), 'g': (-220, 500)}
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char, vertical in expected_y.items():
+                    name = cmap[ord(char)]
+                    bounds = BoundsPen(gs)
+                    gs[name].draw(bounds)
+                    self.assertEqual((bounds.bounds[1], bounds.bounds[3]), vertical, char)
+                    for point, ink in (((340, 250), False), ((160, 250), True),
+                                       ((525, 250), True), ((340, 40), True)):
+                        pen = PointInsidePen(gs, point)
+                        gs[name].draw(pen)
+                        self.assertEqual(pen.getResult(), ink, (char, point))
+                for point, ink in (((420, 150), False), ((220, 350), False), ((340, 250), True)):
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord('ø')]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, ('ø', point))
+
     def test_reference_tracing_is_repeatable(self):
         # Trace in a temporary copy: regeneration must not overwrite work in the repo.
         with tempfile.TemporaryDirectory() as temp:
@@ -333,13 +360,16 @@ class BuildTests(unittest.TestCase):
             # Currency glyphs must follow later edits to their shared bases.
             refinements_path = root / 'sources/refinements.json'
             refinements = json.loads(refinements_path.read_text(encoding='utf-8'))
-            for char in 'SC':
+            for char in 'SCo':
                 refinements[char]['contours'][0][0][0] -= 5
             refinements_path.write_text(json.dumps(refinements, ensure_ascii=False), encoding='utf-8')
             subprocess.run([sys.executable, str(root / 'scripts/trace_reference.py')], check=True)
             updated = json.loads((root / 'sources/glyphs.json').read_text(encoding='utf-8'))['glyphs']
             self.assertEqual(updated['$']['contours'], updated['S']['contours'])
             self.assertEqual(updated['€']['contours'], updated['C']['contours'])
+            for char in 'bdpqgø':
+                self.assertEqual(updated[char]['contours'], updated['o']['contours'], char)
+            self.assertNotEqual(updated['o']['contours'], SOURCE_DATA['glyphs']['o']['contours'])
             self.assertNotEqual(updated['S']['contours'], SOURCE_DATA['glyphs']['S']['contours'])
             self.assertNotEqual(updated['C']['contours'], SOURCE_DATA['glyphs']['C']['contours'])
 

@@ -151,7 +151,7 @@ class FamilyTests(unittest.TestCase):
         self.assertLess(font['hmtx'][cmap[ord('I')]][0], 400)
         # For these variants the initial contours must be the exact base
         # translated horizontally, not separately traced substitute letters.
-        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë")):
+        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë"), ("o", "ö"), ("o", "ó")):
             base = glyf[cmap[ord(plain)]]
             variant = glyf[cmap[ord(accented)]]
             count = len(base.coordinates)
@@ -269,6 +269,40 @@ class FamilyTests(unittest.TestCase):
                     pen = PointInsidePen(gs, point)
                     gs[font.getBestCmap()[ord(char)]].draw(pen)
                     self.assertEqual(pen.getResult(), filled, (char, width, slant))
+
+    def test_lowercase_bowl_counters_across_family(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic'))
+        variable_path = self.out / 'GridLine-Variable.ttf'
+        for width, slant, style in styles:
+            path = self.out / f'GridLine-{style}.ttf'
+            with self.subTest(style=style), TTFont(path) as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char in 'obdpqg':
+                    self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, 2, char)
+                    for (x, y), ink in (((340, 250), False), ((160, 250), True)):
+                        point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                        pen = PointInsidePen(gs, point)
+                        gs[cmap[ord(char)]].draw(pen)
+                        self.assertEqual(pen.getResult(), ink, (char, point))
+                for (x, y), ink in (((420, 150), False), ((220, 350), False), ((340, 250), True)):
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord('ø')]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, ('ø', point))
+                for text in ('obdpqgø', 'ó ö ò õ ô', 'good dog bold'):
+                    self.assertEqual(shape(path, text), shape(variable_path, text,
+                                     variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable_path) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                gs, cmap = font.getGlyphSet(location={'wdth': width, 'slnt': slant}), font.getBestCmap()
+                for char in 'obdpqg':
+                    x, y = 340, 250
+                    pen = PointInsidePen(gs, (x * width / 100 + y * math.tan(math.radians(-slant)), y))
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertFalse(pen.getResult(), (char, width, slant))
 
     def test_math_symbols_across_family(self):
         for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),

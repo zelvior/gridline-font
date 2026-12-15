@@ -30,7 +30,10 @@ match. In particular, its plain A and accented A have different crossbars.
   editable corrections for legibility, ascender height, dots or distorted traced
   strokes. B and Greek Β now have two counters; lowercase β has a distinct
   open lower bowl.
-  These are first-pass redraws, not a comprehensive type-design review.
+  The b/d/p/q/g bowls now derive from the final o contour with separate editable
+  stems and descenders; ø continues to derive from o with a slash. Open counters
+  and accented o forms are tested across the family. These are first-pass
+  redraws, not a comprehensive type-design review.
 - Selected punctuation, paired brackets, comparison signs, circled arithmetic
   symbols and the related Δ/△/∇ triangles have editable vector refinements.
   Their baselines, mirrored dimensions, dash hierarchy, math-sign widths and

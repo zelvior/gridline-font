@@ -1,9 +1,10 @@
 # GridLine
 
 GridLine is a work-in-progress geometric, tech-inspired display font based on the
-[provided specimen](docs/specimen-reference.png). This first pass is an editable
-interpretation, **not an exact trace or finished match**. The outlines, spacing,
-and proportions still need visual review and refinement against the reference.
+[provided specimen](docs/specimen-reference.png). The uppercase and lowercase
+letters and numbers have been traced from the raster reference; other glyphs are
+editable interpretations. The image is low-resolution, so the outlines and spacing still
+need visual review and refinement before this can be considered a finished match.
 
 ## Current coverage
 
@@ -28,10 +29,10 @@ box. This is not yet a complete release of the full specimen.
 
 ## Source and local build
 
-The editable source is [`sources/glyphs.json`](sources/glyphs.json): each glyph
-is a list of polylines in font units; a few filled symbols use polygon outlines.
-The builder strokes and unions those paths, slants lowercase characters, and
-creates TrueType outlines and CFF OpenType outlines with FontTools. The basic
+The editable source is [`sources/glyphs.json`](sources/glyphs.json): glyphs use
+polylines, filled polygons, or closed contours in font units. The builder strokes
+and unions those paths, widens the glyphs, slants only lowercase forms that have
+not already been traced, and creates TrueType outlines and CFF OpenType outlines with FontTools. The basic
 kerning and mark positioning rules live in `scripts/build_font.py`. This is
 an initial construction method, not a final design constraint; some glyphs may
 need individually drawn outlines to match the reference more closely.
@@ -55,6 +56,11 @@ must be numeric `major.minor.patch`, without a `v` prefix. Major is limited to
 fixed-point `head.fontRevision`, `1.2.3` is encoded as approximately `1.0203`;
 the name table and release retain the full semantic version. For building
 without running tests, `requirements.txt` contains only the build dependencies.
+
+The trace can be regenerated with `python scripts/trace_reference.py` after
+installing `requirements-trace.txt`. **Regenerating overwrites edits to alphabet
+and digit contours**, as well as the bases of their accented forms. The traced
+contours are committed in the source, so ordinary builds do not need OpenCV.
 
 ### Preview
 

@@ -18,13 +18,24 @@ from fontTools.pens.transformPen import TransformPen
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "sources" / "glyphs.json"
+HORIZONTAL_SCALE = 1.3
 
 
 def outline(shape, width, clockwise):
-    """Stroke individual polylines, then union them into clean closed contours."""
+    """Union stroked paths, filled polygons, and closed vector contours."""
     paths = []
     strokes = shape.get("strokes", []) if isinstance(shape, dict) else shape
     polygons = shape.get("polygons", []) if isinstance(shape, dict) else []
+    contours = shape.get("contours", []) if isinstance(shape, dict) else []
+    if contours:
+        # All contours belong to one path so opposite-winding counters remain holes.
+        path = pathops.Path()
+        for points in contours:
+            path.moveTo(*points[0])
+            for point in points[1:]:
+                path.lineTo(*point)
+            path.close()
+        paths.append(path)
     for points in strokes:
         path = pathops.Path()
         path.moveTo(*points[0])
@@ -44,18 +55,20 @@ def outline(shape, width, clockwise):
         pathops.union(paths, result.getPen(), clockwise=clockwise)
     return result
 
+
 def add_layout_features(font, glyph_names, paths, advances):
     """Add a small, reviewable kern set and attachment for supported accents."""
     above_marks = "\u0300\u0301\u0302\u0303\u0304\u0308\u030a\u030c"
     below_marks = "\u0327"
     lines = []
+    mark_anchor_x = -(advances[".notdef"] // 2)
     for marks, group in ((above_marks, "TOP"), (below_marks, "BOTTOM")):
         for char in marks:
             if char in glyph_names:
                 # Marks default over the previous glyph in basic renderers; GPOS
                 # moves that anchor to the correct position in shaping engines.
                 anchor_y = 0 if group == "BOTTOM" else 750
-                lines.append(f"markClass {glyph_names[char]} <anchor -350 {anchor_y}> @{group};")
+                lines.append(f"markClass {glyph_names[char]} <anchor {mark_anchor_x} {anchor_y}> @{group};")
     # Substitution preserves the drawn design for supported precomposed letters.
     substitutions = []
     for char, target in glyph_names.items():
@@ -85,12 +98,12 @@ def add_layout_features(font, glyph_names, paths, advances):
         if char in glyph_names:
             name = glyph_names[char]
             top = round(750 + paths[name].bounds[3] + 60)
-            lines.append(f"pos mark {name} <anchor -350 {top}> mark @TOP;")
+            lines.append(f"pos mark {name} <anchor {mark_anchor_x} {top}> mark @TOP;")
     for char in below_marks:
         if char in glyph_names:
             name = glyph_names[char]
             bottom = round(paths[name].bounds[1] - 60)
-            lines.append(f"pos mark {name} <anchor -350 {bottom}> mark @BOTTOM;")
+            lines.append(f"pos mark {name} <anchor {mark_anchor_x} {bottom}> mark @BOTTOM;")
     lines.append("} mkmk;")
     # Manual pairs are intentionally conservative until a full spacing review.
     kern_pairs = {
@@ -128,7 +141,7 @@ def add_layout_features(font, glyph_names, paths, advances):
         lines.append(f"@K_{ord(base):04X} = [{' '.join(kern_classes[base])}];")
     lines.append("feature kern {")
     for pair, value in kern_pairs.items():
-        lines.append(f"pos @K_{ord(pair[0]):04X} @K_{ord(pair[1]):04X} {value};")
+        lines.append(f"pos @K_{ord(pair[0]):04X} @K_{ord(pair[1]):04X} {round(value * HORIZONTAL_SCALE)};")
     lines.append("} kern;")
     addOpenTypeFeaturesFromString(font.font, "\n".join(lines))
 
@@ -141,8 +154,10 @@ def build(data, output, version, is_ttf):
     name_to_char = {name: char for char, name in glyph_names.items()}
     glyph_order = [".notdef", "space"] + list(glyph_names.values())
     advances = {name: data["advanceWidth"] for name in glyph_order}
-    advances["space"] = 350
-    advances["I"] = 560
+    advances["space"] = round(data["advanceWidth"] / 2)
+    # The original drawing grid used a 700-unit cell before horizontal scaling.
+    # Extra tracking centers the traced contours within the specimen's wider cell.
+    horizontal_padding = (data["advanceWidth"] - 700 * HORIZONTAL_SCALE) / 2
     for char, name in glyph_names.items():
         if unicodedata.category(char).startswith("M"):
             advances[name] = 0
@@ -159,14 +174,17 @@ def build(data, output, version, is_ttf):
     glyphs = {}
     for name in glyph_order:
         pen = TTGlyphPen(None) if is_ttf else T2CharStringPen(advances[name], None)
-        # The specimen's lowercase leans forward; keep capitals upright.
+        # Traced lowercase already includes the reference's forward slant.
         char = name_to_char.get(name, "")
         if char and unicodedata.category(char).startswith("M"):
-            transform = (1, 0, 0, 1, -350, 0 if char == "\u0327" else 750)
-        elif char.islower():
-            transform = (1, 0, 0.13, 1, 25, 0)
+            transform = (HORIZONTAL_SCALE, 0, 0, 1, -data["advanceWidth"] / 2,
+                         0 if char == "\u0327" else 750)
+        elif char.islower() and not (isinstance(chars[char], dict) and
+                                     chars[char].get("already_slanted")):
+            transform = (HORIZONTAL_SCALE, 0, 0.13 * HORIZONTAL_SCALE, 1,
+                         32.5 + horizontal_padding, 0)
         else:
-            transform = (1, 0, 0, 1, 70, 0)
+            transform = (HORIZONTAL_SCALE, 0, 0, 1, 91 + horizontal_padding, 0)
         paths[name].draw(TransformPen(pen, transform))
         glyphs[name] = pen.glyph() if is_ttf else pen.getCharString()
         bounds_pen = BoundsPen(None)
@@ -189,7 +207,7 @@ def build(data, output, version, is_ttf):
         "version": f"Version {version}",
     })
     font.setupOS2(sTypoAscender=1200, sTypoDescender=-300, sTypoLineGap=0,
-                  usWinAscent=1400, usWinDescent=650, sxHeight=0, sCapHeight=700)
+                  usWinAscent=1400, usWinDescent=650, sxHeight=493, sCapHeight=620)
     font.setupPost()
     # FontTools honors SOURCE_DATE_EPOCH for reproducible created/modified timestamps.
     font.setupMaxp()

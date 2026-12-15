@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import string
 import subprocess
@@ -15,7 +16,8 @@ from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build_font.py"
-SOURCE_CHARS = set(json.loads((ROOT / "sources" / "glyphs.json").read_text(encoding="utf-8"))["glyphs"])
+SOURCE_DATA = json.loads((ROOT / "sources" / "glyphs.json").read_text(encoding="utf-8"))
+SOURCE_CHARS = set(SOURCE_DATA["glyphs"])
 SPECIMEN = json.loads((ROOT / "sources" / "specimen-coverage.json").read_text(encoding="utf-8"))
 EXPECTED = SOURCE_CHARS | {" ", "\u00a0"}
 REQUIRED = set(string.ascii_letters + string.digits + string.punctuation + " ") | set(
@@ -64,7 +66,7 @@ class BuildTests(unittest.TestCase):
                     glyph_set[name].draw(pen)
                     if char in (ord(" "), 0x00A0):
                         self.assertIsNone(pen.bounds)
-                        self.assertEqual(font["hmtx"][name][0], 350)
+                        self.assertEqual(font["hmtx"][name][0], 540)
                     else:
                         self.assertIsNotNone(pen.bounds, name)
                         advance, left_side_bearing = font["hmtx"][name]
@@ -75,6 +77,56 @@ class BuildTests(unittest.TestCase):
                         self.assertAlmostEqual(left_side_bearing, pen.bounds[0], delta=1)
                         self.assertGreaterEqual(pen.bounds[1], -font["OS/2"].usWinDescent)
                         self.assertLessEqual(pen.bounds[3], font["OS/2"].usWinAscent)
+
+    def test_reference_outlines_and_counters(self):
+        from fontTools.pens.recordingPen import RecordingPen
+
+        for char in string.ascii_letters + string.digits:
+            self.assertTrue(SOURCE_DATA["glyphs"][char].get("contours"), char)
+        self.assertEqual(SOURCE_DATA["glyphs"]["Á"]["contours"],
+                         SOURCE_DATA["glyphs"]["A"]["contours"])
+        self.assertEqual(SOURCE_DATA["glyphs"]["á"]["contours"],
+                         SOURCE_DATA["glyphs"]["a"]["contours"])
+        self.assertTrue(SOURCE_DATA["glyphs"]["a"]["already_slanted"])
+        self.assertEqual(len(SOURCE_DATA["glyphs"]["i"]["contours"]), 2)
+        self.assertEqual(len(SOURCE_DATA["glyphs"]["í"]["contours"]), 1)
+        # Traced counters must survive as holes in both outline formats.
+        for ext in ("ttf", "otf"):
+            with self.subTest(ext=ext), TTFont(self.output / f"GridLine-Regular.{ext}") as font:
+                glyph_set = font.getGlyphSet()
+                for char in ("O", "o", "0"):
+                    with self.subTest(char=char):
+                        pen = RecordingPen()
+                        glyph_set[font.getBestCmap()[ord(char)]].draw(pen)
+                        contours, current = [], []
+                        for op, points in pen.value:
+                            if op == "moveTo":
+                                current = [points[0]]
+                            elif op == "lineTo":
+                                current.append(points[0])
+                            elif op == "closePath":
+                                contours.append(current)
+                        areas = [sum(x1*y2 - x2*y1 for (x1, y1), (x2, y2)
+                                     in zip(path, path[1:] + path[:1])) for path in contours]
+                        self.assertTrue(any(area > 0 for area in areas), areas)
+                        self.assertTrue(any(area < 0 for area in areas), areas)
+
+    def test_reference_tracing_is_repeatable(self):
+        # Trace in a temporary copy: regeneration must not overwrite work in the repo.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for directory in ("scripts", "sources", "docs"):
+                (root / directory).mkdir()
+            for relative in ("scripts/trace_reference.py", "sources/glyphs.json",
+                             "docs/specimen-reference.png"):
+                shutil.copyfile(ROOT / relative, root / relative)
+            for _ in range(2):
+                subprocess.run([sys.executable, str(root / "scripts/trace_reference.py")],
+                               check=True)
+                content = (root / "sources/glyphs.json").read_bytes()
+                if _ == 0:
+                    first = content
+            self.assertEqual(first, content)
 
     def test_layout_shaping(self):
         for ext in ("ttf", "otf"):
@@ -98,11 +150,11 @@ class BuildTests(unittest.TestCase):
                 _, kerned = shape("AV")
                 _, unkerned = shape("AV", {"kern": False})
                 self.assertEqual(sum(p.x_advance for p in unkerned) -
-                                 sum(p.x_advance for p in kerned), 90)
+                                 sum(p.x_advance for p in kerned), 117)
                 # Accented forms inherit their base letter's kerning. Test both
                 # precomposed and decomposed inputs, as well as either side.
-                for text, adjustment in (("ÁV", 90), ("A\u0301V", 90),
-                                         ("Tö", 75), ("Ýa", 60)):
+                for text, adjustment in (("ÁV", 117), ("A\u0301V", 117),
+                                         ("Tö", 98), ("Ýa", 78)):
                     with self.subTest(text=text):
                         _, kerned = shape(text)
                         _, unkerned = shape(text, {"kern": False})

@@ -100,6 +100,17 @@ class FamilyTests(unittest.TestCase):
                          (ROOT / "downloads/GridLine-Family.zip").read_bytes(),
                          "Run python scripts/sync_cdn.py to refresh the website download")
 
+    def test_packaged_font_versions_match_version_file(self):
+        version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+        major, minor, patch = map(int, version.split('.'))
+        expected = f'Version {major}.{minor:02d}{patch:02d}; release {version}'
+        with zipfile.ZipFile(self.out / 'family.zip') as archive:
+            fonts = [name for name in archive.namelist() if name.endswith(('.ttf', '.otf'))]
+            self.assertEqual(len(fonts), 13)
+            for name in fonts:
+                with self.subTest(name=name), TTFont(io.BytesIO(archive.read(name))) as font:
+                    self.assertEqual(font['name'].getDebugName(5), expected)
+
     def test_family_metadata_and_decorations(self):
         for style in STYLES:
             for ext in ("ttf", "otf"):

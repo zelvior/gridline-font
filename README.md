@@ -96,7 +96,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
-python scripts/build_font.py --version 0.1.2
+python scripts/build_font.py --version 0.1.3
 python scripts/build_variable.py
 python scripts/package_family.py
 python scripts/build_webfonts.py --variable build/GridLine-Variable.ttf
@@ -212,8 +212,8 @@ create a tag or publish a release.
 
 To publish, update and commit `VERSION` and the synchronized CDN assets, then
 run **Release font** from the Actions tab on the desired branch or commit and
-enter the exact version in `VERSION` (for example, `0.1.2`). It tests and builds
-the font, verifies the CDN assets, then creates tag `v0.1.2` at the selected
+enter the exact version in `VERSION` (for example, `0.1.3`). It tests and builds
+the font, verifies the CDN assets, then creates tag `v0.1.3` at the selected
 commit and a GitHub **prerelease** with the
 family ZIP, webfont ZIP, and license attached. The family ZIP contains only
 the currently implemented styles listed above. It refuses to reuse an

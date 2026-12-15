@@ -29,7 +29,8 @@ match. In particular, its plain A and accented A have different crossbars.
 - The C/E/F/G/H/I/N/S/T/U capitals and b/d/f/h/i/j/k/l/t/v/w/x lowercase have
   editable corrections for legibility, ascender height, dots or distorted traced
   strokes. B and Greek Β now have two counters; lowercase β has a distinct
-  open lower bowl.
+  open lower bowl. P and R share a bowl; Q and Ø derive from the corrected O
+  with independently editable tails or slash.
   The b/d/p/q/g bowls now derive from the final o contour with separate editable
   stems and descenders; ø continues to derive from o with a slash. Open counters
   and accented o forms are tested across the family. These are first-pass

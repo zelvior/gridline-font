@@ -151,7 +151,7 @@ class FamilyTests(unittest.TestCase):
         self.assertLess(font['hmtx'][cmap[ord('I')]][0], 400)
         # For these variants the initial contours must be the exact base
         # translated horizontally, not separately traced substitute letters.
-        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë"), ("o", "ö"), ("o", "ó")):
+        for plain, accented in (("A", "Á"), ("a", "á"), ("C", "Ç"), ("e", "ë"), ("o", "ö"), ("o", "ó"), ("O", "Ö"), ("O", "Ó")):
             base = glyf[cmap[ord(plain)]]
             variant = glyf[cmap[ord(accented)]]
             count = len(base.coordinates)
@@ -303,6 +303,40 @@ class FamilyTests(unittest.TestCase):
                     pen = PointInsidePen(gs, (x * width / 100 + y * math.tan(math.radians(-slant)), y))
                     gs[cmap[ord(char)]].draw(pen)
                     self.assertFalse(pen.getResult(), (char, width, slant))
+
+    def test_related_capitals_across_family_and_variable_instances(self):
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        styles = ((75, 0, 'Condensed'), (100, 0, 'Regular'), (125, 0, 'Expanded'),
+                  (100, -12, 'Italic'), (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic'))
+        variable_path = self.out / 'GridLine-Variable.ttf'
+        probes = (('P', (320, 455), False), ('R', (320, 455), False),
+                  ('P', (600, 100), False), ('R', (600, 100), True),
+                  ('O', (320, 455), False), ('Q', (320, 455), False),
+                  ('Q', (625, -50), True), ('Ø', (250, 400), False), ('Ø', (500, 200), False))
+        for width, slant, style in styles:
+            path = self.out / f'GridLine-{style}.ttf'
+            with self.subTest(style=style), TTFont(path) as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char in 'OPRQ':
+                    self.assertEqual(font['glyf'][cmap[ord(char)]].numberOfContours, 2, char)
+                self.assertEqual(font['glyf'][cmap[ord('Ø')]].numberOfContours, 3)
+                for char, (x, y), ink in probes:
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point))
+                for text in ('OPRQØ', 'PARK PROPORTION QUALITY', 'Ö Ó Ò Õ Ô'):
+                    self.assertEqual(shape(path, text), shape(variable_path, text,
+                                     variations={'wdth': width, 'slnt': slant}))
+        with TTFont(variable_path) as font:
+            for width, slant in ((87, -6), (110, -3)):
+                gs, cmap = font.getGlyphSet(location={'wdth': width, 'slnt': slant}), font.getBestCmap()
+                for char, (x, y), ink in probes:
+                    point = (x * width / 100 + y * math.tan(math.radians(-slant)), y)
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, width, slant, point))
 
     def test_math_symbols_across_family(self):
         for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),

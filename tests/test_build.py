@@ -340,6 +340,36 @@ class BuildTests(unittest.TestCase):
                     gs[cmap[ord('ø')]].draw(pen)
                     self.assertEqual(pen.getResult(), ink, ('ø', point))
 
+    def test_related_capital_bowls_and_tails(self):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.pointInsidePen import PointInsidePen
+
+        source = SOURCE_DATA['glyphs']
+        self.assertEqual(source['R']['contours'], source['P']['contours'])
+        self.assertEqual(source['Q']['contours'], source['O']['contours'])
+        self.assertEqual(source['Ø']['contours'], source['O']['contours'])
+        self.assertEqual(source['P']['contours'][1], source['B']['contours'][1])
+        for ext in ('ttf', 'otf'):
+            with self.subTest(ext=ext), TTFont(self.output / f'GridLine-Regular.{ext}') as font:
+                cmap, gs = font.getBestCmap(), font.getGlyphSet()
+                for char in 'OPRQ':
+                    name = cmap[ord(char)]
+                    bounds = BoundsPen(gs)
+                    gs[name].draw(bounds)
+                    self.assertEqual((bounds.bounds[1], bounds.bounds[3]),
+                                     (-105 if char == 'Q' else 0, 620), char)
+                    for point, ink in (((320, 455), False), ((120, 450), True)):
+                        pen = PointInsidePen(gs, point)
+                        gs[name].draw(pen)
+                        self.assertEqual(pen.getResult(), ink, (char, point))
+                for char, point, ink in (('P', (600, 100), False), ('R', (600, 100), True),
+                                         ('Q', (625, -50), True), ('O', (625, -50), False),
+                                         ('Ø', (250, 400), False), ('Ø', (500, 200), False),
+                                         ('Ø', (320, 320), True)):
+                    pen = PointInsidePen(gs, point)
+                    gs[cmap[ord(char)]].draw(pen)
+                    self.assertEqual(pen.getResult(), ink, (char, point))
+
     def test_reference_tracing_is_repeatable(self):
         # Trace in a temporary copy: regeneration must not overwrite work in the repo.
         with tempfile.TemporaryDirectory() as temp:
@@ -360,13 +390,18 @@ class BuildTests(unittest.TestCase):
             # Currency glyphs must follow later edits to their shared bases.
             refinements_path = root / 'sources/refinements.json'
             refinements = json.loads(refinements_path.read_text(encoding='utf-8'))
-            for char in 'SCo':
+            for char in 'SCoOP':
                 refinements[char]['contours'][0][0][0] -= 5
             refinements_path.write_text(json.dumps(refinements, ensure_ascii=False), encoding='utf-8')
             subprocess.run([sys.executable, str(root / 'scripts/trace_reference.py')], check=True)
             updated = json.loads((root / 'sources/glyphs.json').read_text(encoding='utf-8'))['glyphs']
             self.assertEqual(updated['$']['contours'], updated['S']['contours'])
             self.assertEqual(updated['€']['contours'], updated['C']['contours'])
+            self.assertEqual(updated['Q']['contours'], updated['O']['contours'])
+            self.assertEqual(updated['Ø']['contours'], updated['O']['contours'])
+            self.assertEqual(updated['R']['contours'], updated['P']['contours'])
+            self.assertNotEqual(updated['O']['contours'], SOURCE_DATA['glyphs']['O']['contours'])
+            self.assertNotEqual(updated['P']['contours'], SOURCE_DATA['glyphs']['P']['contours'])
             for char in 'bdpqgø':
                 self.assertEqual(updated[char]['contours'], updated['o']['contours'], char)
             self.assertNotEqual(updated['o']['contours'], SOURCE_DATA['glyphs']['o']['contours'])

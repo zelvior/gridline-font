@@ -176,6 +176,10 @@ def main():
     # after all refinements, so future S/C edits cannot leave them behind.
     for char, base in (("$", "S"), ("€", "C")):
         glyphs[char] = {**glyphs[char], "contours": glyphs[base]["contours"]}
+    # Build R from the final P and Q from the final O, applying each
+    # editable leg/tail after the shared outlines have been refined.
+    for char, base in (("R", "P"), ("Q", "O")):
+        glyphs[char] = {**glyphs[char], "contours": glyphs[base]["contours"]}
     # Related lowercase bowls share o's final contour geometry. The stem and
     # descender polygons above remain independent editable refinements.
     for char in "bdpqg":

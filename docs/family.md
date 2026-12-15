@@ -105,6 +105,7 @@ the proof is a review aid, not an automated quality certification.
 
 The current Zelvior Labs-controlled materials are offered under
 [ZLL-1.0](../LICENSE): personal use is free with attribution; commercial use,
-modification, and redistribution require authorization. CDN use is subject to
+modification, and redistribution require prior written authorization. Authorized
+commercial exploitation is subject to a 25% gross revenue royalty. CDN use is subject to
 the applicable license. Earlier GPL grants and third-party terms are not
 revoked; see [licensing](licensing.md).

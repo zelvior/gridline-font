@@ -1,45 +1,44 @@
-ZELVIOR LABS LICENSE
-ZLL-1.0
+Zelvior Labs Unified License v1.0 (ZLL-1.0)
+Copyright (c) 2026 Zelvior Labs.
+Everyone is permitted to copy and distribute verbatim copies of this license document for free, for personal or public use, but changing or editing this document is strictly prohibited except by Zelvior Labs.
 
-Copyright © Zelvior Labs. All rights reserved.
+1. GRANT OF PERSONAL USE LICENSE
+Subject to your strict compliance with all terms and conditions of this License, the Original Creator grants You a free, worldwide, non-exclusive, non-transferable, revocable license to download, install, and use the Work solely for private, non-commercial personal use.
 
-1. Scope
+2. RESTRICTIONS AND AUTHORIZATION REQUIREMENTS
+Unless You obtain prior, explicit, written authorization from the Original Creator, You are strictly prohibited from doing any of the following:
+(a) Commercial Use: Using the Work, in whole or in part, for any commercial purpose or business advantage.
+(b) Modifications: Modifying, adapting, translating, reverse-engineering, decompiling, or creating derivative works based upon the Work.
+(c) Redistribution: Copying, sharing, publishing, hosting, mirroring, or distributing the Work (or any portion of it) to any third party, whether modified or unmodified.
+(d) Commercial Redistribution: Selling, renting, leasing, lending, or distributing the Work for commercial gain or as part of a commercial product or service.
+(e) Sublicensing: Sublicensing, assigning, or transferring any rights granted under this License to any third party.
+(f) Unauthorized Usage: Any use, access, or exploitation of the Work not expressly permitted by Section 1 or a separate written authorization from the Original Creator.
 
-This license applies to the GridLine materials that Zelvior Labs owns or is
-otherwise authorized to license, including its fonts, source files, design,
-website, and documentation, subject to the existing rights and third-party
-licenses described below. “The Work” refers to those materials.
+3. COMMERCIAL ROYALTIES (25% REVENUE SHARE)
+In the event that the Original Creator grants You written authorization for Commercial Use or Commercial Redistribution, or in the event of any authorized commercial exploitation of the Work:
+(a) Royalty Obligation: You must pay the Original Creator twenty-five percent (25%) of the total revenue generated from the use, sale, distribution, or exploitation of the Work (or products/services incorporating the Work).
+(b) No Deduction for Losses: This 25% royalty is calculated strictly on total gross revenue and applies regardless of whether Your business, project, or product operates at a net financial loss.
+(c) Payment Terms: Specific payment schedules, reporting requirements, and auditing rights shall be defined in the written authorization agreement issued by the Original Creator. Failure to pay the required 25% royalty immediately terminates all permissions granted to You.
 
-2. Personal use and attribution
+4. MANDATORY ATTRIBUTION
+Whenever You use, display, or distribute the Work (whether for personal use or under an authorized commercial agreement), You must provide clear and prominent attribution to the Original Creator. This attribution must include:
+(a) The name of the Original Creator;
+(b) The original title of the Work;
+(c) A copy of this License (ZLL-1.0) or a direct link to its official text; and
+(d) Retention of all existing copyright, patent, trademark, and attribution notices intact in all copies of the Work.
 
-Personal, non-commercial use of the Work is free. Attribution to Zelvior as the
-original creator is mandatory. Provide attribution in a notice, credits, or
-accompanying documentation appropriate to the medium. Do not remove existing
-copyright or license notices.
+5. THIRD-PARTY COMPONENTS
+The Work may include or rely upon third-party components, libraries, or assets. Nothing in this License limits Your rights under, or grants You rights that supersede, the license terms of any applicable third-party components. All third-party components retain their original licenses, and You are solely responsible for complying with those respective terms.
 
-3. Authorization required
+6. LICENSE INTEGRITY AND COPYRIGHT ON THIS DOCUMENT
+(a) Free Adoption: Any person or entity may apply this License (ZLL-1.0) to their own original works completely free of charge, whether for personal, private, or public projects.
+(b) No Modifications Allowed: The text of the Zelvior Labs Unified License v1.0 (ZLL-1.0) is copyrighted by Zelvior Labs. No party other than Zelvior Labs is permitted to edit, alter, abridge, or create derivative versions of this License text. Any modified version of this text may not be distributed under the name "Zelvior Labs Unified License" or "ZLL-1.0".
 
-Commercial use, modification, and redistribution each require prior
-authorization from Zelvior Labs. This includes redistribution of the original
-Work or modified versions, whether commercial or non-commercial. No
-sublicensing is permitted without authorization from Zelvior Labs.
+7. TERMINATION
+This License and the rights granted hereunder will terminate automatically and immediately if You breach any term or condition of this License (including any unauthorized commercial use, modification, redistribution, sublicensing, or failure to pay required royalties). Upon termination, You must immediately cease all use of the Work and destroy all copies in Your possession or control.
 
-4. Redistribution revenue share
+8. DISCLAIMER OF WARRANTY AND LIMITATION OF LIABILITY
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE ORIGINAL CREATOR OR ZELVIOR LABS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE WORK OR THE USE OR OTHER DEALINGS IN THE WORK.
 
-Every redistributor must pay Zelvior Labs 30% of the revenue received from
-redistribution of the Work, regardless of the redistributor's country.
-Redistribution also requires prior authorization under section 3. Reporting,
-payment timing, and treatment of taxes, refunds, or bundled sales must be
-specified in the authorization from Zelvior Labs.
-
-5. Third-party components and existing rights
-
-Third-party components retain their original licenses; this license does not
-replace or limit those terms. Rights previously granted under an earlier
-license, including GPL-3.0 for previously distributed versions, are not revoked
-by this license. This license does not restrict the exercise of rights that
-cannot lawfully be withdrawn or restricted.
-
-All rights not expressly granted above are reserved by their respective rights
-holders. For authorization requests, contact the project owner through the
-GridLine repository: https://github.com/zelvior/gridline-font
+9. GOVERNING LAW AND JURISDICTION
+This License shall be governed by and construed in accordance with the laws of the jurisdiction in which the Original Creator resides or has its principal place of business, without regard to conflict of law principles. Any legal action or proceeding arising under this License shall be brought exclusively in the competent courts of that jurisdiction.

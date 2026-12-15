@@ -88,6 +88,10 @@ class FamilyTests(unittest.TestCase):
             self.assertEqual(set(z.namelist()), expected | {".ttf/GridLine-Variable.ttf", "LICENSE.txt", "THIRD_PARTY_NOTICES.md",
                                                         "LICENSES/GPL-3.0-previous.txt"})
             self.assertEqual(z.read("LICENSE.txt"), (ROOT / "LICENSE").read_bytes())
+            notices = z.read("THIRD_PARTY_NOTICES.md").decode('utf-8')
+            self.assertIn('GridLine', notices)
+            self.assertIn('Zelvior', notices)
+            self.assertIn('Zelvior-Labs/Zelvior-Labs-Unified-License', notices)
             self.assertEqual(z.read("LICENSES/GPL-3.0-previous.txt"),
                              (ROOT / "LICENSES/GPL-3.0-previous.txt").read_bytes())
         self.assertEqual((self.out / "family.zip").read_bytes(),
@@ -197,6 +201,40 @@ class FamilyTests(unittest.TestCase):
         for width, slant in ((87, -6), (112, -3)):
             figures = shape(variable, digits, {'tnum': True}, {'wdth': width, 'slnt': slant})
             self.assertEqual(len({x[1] for x in figures}), 1)
+
+    def test_dotless_attachment_for_combining_marks(self):
+        variable = self.out / 'GridLine-Variable.ttf'
+        for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),
+                                    (125, 0, 'Expanded'), (100, -12, 'Italic'),
+                                    (75, -12, 'CondensedItalic'), (125, -12, 'ExpandedItalic')):
+            for ext in ('ttf', 'otf'):
+                path = self.out / f'GridLine-{style}.{ext}'
+                with self.subTest(style=style, ext=ext), TTFont(path) as font:
+                    self.assertEqual(shape(path, 'i')[0][0], 'i')
+                    self.assertEqual(shape(path, 'j\u0327')[0][0], 'j')
+                    self.assertEqual(shape(path, 'i\u0301')[0][0], 'iacute')
+                    for text, expected in (('i\u0304', 'i.dotless'),
+                                           ('j\u0301', 'j.dotless'),
+                                           ('i\u0304\u0301', 'i.dotless'),
+                                           ('j\u0327\u0304', 'j.dotless')):
+                        positioned = shape(path, text)
+                        self.assertEqual(positioned[0][0], expected, text)
+                        self.assertEqual(positioned, shape(variable, text, variations={
+                            'wdth': width, 'slnt': slant}))
+                        gs = font.getGlyphSet()
+                        boxes = []
+                        for name, _, _, dy in positioned:
+                            pen = BoundsPen(gs)
+                            gs[name].draw(pen)
+                            boxes.append((pen.bounds[1] + dy, pen.bounds[3] + dy))
+                        # The final above mark clears the stem; below marks may
+                        # appear between base and above mark in canonical order.
+                        self.assertGreater(boxes[-1][0], boxes[0][1], text)
+                    for text, expected in (('i\u0304', 'I.sc'), ('j\u0301', 'J.sc')):
+                        self.assertEqual(shape(path, text, {'smcp': True})[0][0], expected)
+                        self.assertEqual(shape(path, text, {'smcp': True}),
+                                         shape(variable, text, {'smcp': True},
+                                               {'wdth': width, 'slnt': slant}))
 
     def test_mark_clearance_across_static_and_variable_styles(self):
         for width, slant, style in ((75, 0, 'Condensed'), (100, 0, 'Regular'),

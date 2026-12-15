@@ -57,5 +57,5 @@ jobs:
           fi
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
             --title "GridLine $tag" \
-            --notes "Work-in-progress font: regular, mechanically transformed width/oblique styles, provisional small caps, and a width/slant variable TTF. Weight styles and a variable OTF are not included. Coverage and spacing are incomplete. ZLL-1.0 requires authorization for redistribution and a worldwide 30% revenue share; earlier grants and third-party licenses apply as described in the included notices." \
+            --notes "Work-in-progress font: regular, mechanically transformed width/oblique styles, provisional small caps, and a width/slant variable TTF. Weight styles and a variable OTF are not included. Coverage and spacing are incomplete. ZLL-1.0 requires prior written authorization for commercial use and redistribution and a 25% gross revenue royalty for authorized commercial exploitation; earlier grants and third-party licenses apply as described in the included notices." \
             build/GridLine-Family.zip build/cdn/GridLine-Webfonts.zip LICENSE THIRD_PARTY_NOTICES.md

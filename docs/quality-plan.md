@@ -11,8 +11,9 @@ match. In particular, its plain A and accented A have different crossbars.
   checked for correct winding and the manually transcribed specimen coverage is
   checked against both font maps.
 - Shaping tests exercise selected kerning pairs, composed and decomposed
-  accents, and stacked marks. Web subsets are checked for exact coverage,
-  matching shaping, and repeatable WOFF2 output.
+  accents, and stacked marks. Contextual dotless i/j substitutions are tested
+  with above and below combining marks. Web subsets are checked for exact
+  coverage, matching shaping, and repeatable WOFF2 output.
 - The `A`, `B`, `C`, `O`, and `0` outlines have initial manual refinements in
   `sources/refinements.json`, reapplied after retracing. Decomposable accented
   forms now use their base letter plus a shared mark; other traces still need

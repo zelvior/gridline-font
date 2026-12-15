@@ -1,3 +1,4 @@
+import hashlib
 import json
 from html.parser import HTMLParser
 from pathlib import Path
@@ -43,14 +44,19 @@ class SiteTests(unittest.TestCase):
         cls.page = PageParser()
         cls.page.feed((ROOT / 'index.html').read_text(encoding='utf-8'))
 
-    def test_worldwide_redistribution_terms(self):
-        license_text = (ROOT / 'LICENSE').read_text(encoding='utf-8')
-        self.assertIn('ZLL-1.0', license_text)
-        self.assertIn('30% of the revenue received from', license_text)
-        self.assertIn("regardless of the redistributor's country", license_text)
-        self.assertIn('GPL-3.0', license_text)
-        self.assertIn('30% of revenue received from redistribution',
-                      (ROOT / 'index.html').read_text(encoding='utf-8'))
+    def test_official_license_and_site_terms(self):
+        # Verbatim official text at the upstream commit cited in docs/licensing.md.
+        official_sha256 = '9036fe5951d94a7dd94a2d4b97976377f8a87e740e5ec6285b68835c15f2d8b5'
+        license_bytes = (ROOT / 'LICENSE').read_bytes()
+        self.assertEqual(hashlib.sha256(license_bytes).hexdigest(), official_sha256)
+        license_text = license_bytes.decode('utf-8')
+        self.assertIn('twenty-five percent (25%)', license_text)
+        self.assertIn('total gross revenue', license_text)
+        self.assertIn('prior, explicit, written authorization', license_text)
+        self.assertIn('GPL-3.0', (ROOT / 'docs/licensing.md').read_text(encoding='utf-8'))
+        page = (ROOT / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('25% gross revenue royalty', page)
+        self.assertNotIn('30% of redistribution', page)
 
     def test_seo_and_truthful_attribution(self):
         tags = self.page.tags

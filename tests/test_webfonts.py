@@ -103,6 +103,21 @@ class WebFontTests(unittest.TestCase):
             with self.subTest(sample=sample):
                 self.assertEqual(shape(self.full, sample), shape(symbols, sample))
 
+    def test_dotless_marks_survive_web_subsetting(self):
+        text = self.site / 'GridLine-Regular-text.woff2'
+        variable_text = self.site / 'GridLine-Variable-text.woff2'
+        for sample in ('i\u0304', 'j\u0301', 'j\u0327\u0304'):
+            with self.subTest(sample=sample):
+                full = shape(self.full, sample)
+                subset = shape(text, sample)
+                self.assertEqual([g[1:] for g in full], [g[1:] for g in subset])
+                self.assertNotEqual(subset[0][0], shape(text, sample[0])[0][0])
+                for location in ({'wdth': 75, 'slnt': 0}, {'wdth': 125, 'slnt': -12}):
+                    full = shape(self.variable, sample, location)
+                    subset = shape(variable_text, sample, location)
+                    self.assertEqual([g[1:] for g in full], [g[1:] for g in subset])
+                    self.assertNotEqual(subset[0][0], shape(variable_text, sample[0], location)[0][0])
+
     def test_tabular_figure_subsets(self):
         text = self.site / "GridLine-Regular-text.woff2"
         full = shape(self.full, "0123456789", features={"tnum": True})

@@ -11,7 +11,9 @@ GridLine is an experimental futuristic geometric display font designed and
 built solely by Zelvior in Pakistan. Explore six static styles, a width/slant
 variable TTF, an interactive type tester and source available on GitHub. The
 project is still in development. ZLL-1.0 permits personal use with attribution;
-commercial use, modification and redistribution require authorization.
+commercial use, modification and redistribution require prior written
+authorization. Authorized commercial exploitation is subject to a 25% gross
+revenue royalty.
 
 ## Example social copy
 

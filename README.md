@@ -228,12 +228,17 @@ accurate project descriptions and a post-deployment checklist.
 
 ## License
 
-Zelvior Labs-controlled material in this version is offered under the
-[Zelvior Labs License, ZLL-1.0](LICENSE). Personal, non-commercial use
-is free with attribution to Zelvior. Commercial use, modification,
-redistribution, and sublicensing require authorization; all
-redistributors must pay 30% of revenue received from redistribution regardless
-of country. Reporting and payment details must be specified in the authorization.
+GridLine was designed and built solely by **Zelvior** in Pakistan.
+Copyright © 2026 Zelvior Labs. All rights reserved. Zelvior Labs-controlled
+material in this version is offered under the unmodified
+[Zelvior Labs Unified License v1.0 (ZLL-1.0)](LICENSE). Private,
+non-commercial personal use is free with the required attribution. Commercial
+use, modification, redistribution, and sublicensing require prior explicit
+written authorization. The license requires a **25% total gross revenue**
+royalty for authorized commercial use, commercial redistribution or other
+authorized commercial exploitation, including revenue from products or
+services incorporating the Work. Payment schedules, reporting and audit terms
+are defined in the written authorization. Read the full license before use.
 
 Third-party components retain their own licenses. Earlier public versions were
 available under GPL-3.0, and rights already granted under that license are not

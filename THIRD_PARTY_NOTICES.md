@@ -1,4 +1,13 @@
-# Third-party notices
+# GridLine attribution and third-party notices
+
+GridLine is designed and built solely by Zelvior in Pakistan. Copyright © 2026
+Zelvior Labs. All rights reserved. The Zelvior Labs-controlled Work is offered
+under the unmodified Zelvior Labs Unified License v1.0 (ZLL-1.0), included as
+`LICENSE.txt` in the font archives and available from the
+[official license repository](https://github.com/Zelvior-Labs/Zelvior-Labs-Unified-License/blob/main/LICENSE).
+The license specifies attribution, authorization, and royalty requirements.
+
+## Third-party components
 
 ZLL-1.0 does not replace or restrict the original licenses of third-party
 components. These are direct development and build dependencies, not a claim

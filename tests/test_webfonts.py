@@ -93,6 +93,16 @@ class WebFontTests(unittest.TestCase):
                              (ROOT / "LICENSES/GPL-3.0-previous.txt").read_bytes())
             self.assertIsNone(archive.testzip())
 
+    def test_webfont_versions_match_version_file(self):
+        version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+        major, minor, patch = map(int, version.split('.'))
+        expected = f'Version {major}.{minor:02d}{patch:02d}; release {version}'
+        for face in ('Regular', 'Variable'):
+            for group in ('text', 'symbols'):
+                path = self.site / f'GridLine-{face}-{group}.woff2'
+                with self.subTest(path=path.name), TTFont(path) as font:
+                    self.assertEqual(font['name'].getDebugName(5), expected)
+
     def test_subsets_preserve_shaping(self):
         text = self.site / "GridLine-Regular-text.woff2"
         symbols = self.site / "GridLine-Regular-symbols.woff2"
